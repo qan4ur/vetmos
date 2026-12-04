@@ -148,7 +148,7 @@ public final class ConfigManager {
 
     /** Deletes a profile (not the current one). */
     public static boolean deleteProfile(String name) {
-        if (name == null || name.equalsIgnoreCase(currentProfile)) return false;
+        if (!isValidProfileName(name) || name.trim().equalsIgnoreCase(currentProfile)) return false;
         try {
             return Files.deleteIfExists(profileFile(name));
         } catch (IOException e) {
