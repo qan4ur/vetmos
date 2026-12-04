@@ -224,8 +224,12 @@ public class VetmosSmokeTest implements FabricClientGameTest {
         // merged: stone 70 -> 64+6, dirt 25, pearls 13, diamond 1  => 5 stacks in slots 0..4, totals preserved
         if (cells.length != 5) throw new AssertionError("chest not merged/sorted: " + result);
         for (int i = 0; i < cells.length; i++) if (!cells[i].startsWith(i + "=")) throw new AssertionError("gap in sorted chest: " + result);
-        if (!chestPart.contains("stonex64") || !chestPart.contains("stonex6") || !chestPart.contains("dirtx25")
-            || !chestPart.contains("ender_pearlx13") || !chestPart.contains("diamondx1")) throw new AssertionError("chest totals wrong: " + result);
+        var actualStacks = new java.util.HashSet<String>();
+        for (String cell : cells) {
+            actualStacks.add(cell.substring(cell.indexOf('=') + 1));
+        }
+        var expectedStacks = java.util.Set.of("stonex64", "stonex6", "dirtx25", "ender_pearlx13", "diamondx1");
+        if (!actualStacks.equals(expectedStacks)) throw new AssertionError("chest stacks wrong: " + result);
         String invPart = result.substring(result.indexOf("inv:"));
         if (!invPart.contains("9=") || !invPart.contains("cobblestonex7") || !invPart.contains("oak_planksx12"))
             throw new AssertionError("player inventory not sorted: " + result);
