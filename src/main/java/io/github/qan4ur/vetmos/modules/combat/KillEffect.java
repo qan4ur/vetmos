@@ -212,7 +212,7 @@ public class KillEffect extends Module {
             for (int i = 0; i < perRing; i++) {
                 double angle = offset + i * (Math.PI * 2 / perRing);
                 double cos = Math.cos(angle), sin = Math.sin(angle);
-                mc.world.addParticleClient(dust,
+                mc.particleManager.addParticle(dust,
                     victim.getX() + cos * r, y, victim.getZ() + sin * r,
                     cos * v, 0.05, sin * v);
             }

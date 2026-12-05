@@ -81,7 +81,7 @@ public class HitParticles extends Module {
             double vy = random.nextDouble() * v;
             double vz = (random.nextDouble() * 2 - 1) * v;
 
-            mc.world.addParticleClient(effect, x, y, z, vx, vy, vz);
+            mc.particleManager.addParticle(effect, x, y, z, vx, vy, vz);
         }
     }
 
@@ -98,6 +98,32 @@ public class HitParticles extends Module {
             && !mc.player.hasStatusEffect(StatusEffects.BLINDNESS)
             && !mc.player.hasVehicle()
             && !mc.player.isSprinting();
+    }
+
+    public void drawPreview(net.minecraft.client.gui.DrawContext ctx, int x, int y, int width, int height, double time, boolean critical) {
+        if (critical && !crits.get()) return;
+        if (!critical && !normalHits.get()) return;
+        int count = critical ? critAmount.get() : amount.get();
+        Kind particle = critical ? critKind.get() : kind.get();
+        int rgb = switch (particle) {
+            case DUST -> (critical ? critColor : color).get();
+            case CRIT -> 0xCFA477;
+            case ENCHANTED_HIT, SOUL_FIRE -> 0x60DCED;
+            case HEART -> 0xFF5555;
+            case FLAME -> 0xFFAC49;
+        };
+        double phase = time % 1.0;
+        int radius = particle == Kind.DUST ? Math.max(2, Math.round(size.getFloat() * 2)) : 3;
+        for (int i = 0; i < count; i++) {
+            double angle = i * 2.399963;
+            double distance = Math.sqrt((i + 0.5) / count) * (8 + spread.get() * 13 + phase * (18 + speed.get() * 35));
+            int px = x + width / 2 + (int) (Math.cos(angle) * distance);
+            int py = y + height / 2 + (int) (Math.sin(angle) * distance - phase * 4);
+            if (px > x && px + radius < x + width && py > y && py + radius < y + height) {
+                int alpha = (int) (60 + 195 * (1 - phase));
+                ctx.fill(px, py, px + radius, py + radius, alpha << 24 | rgb & 0xFFFFFF);
+            }
+        }
     }
 
     public enum Kind {

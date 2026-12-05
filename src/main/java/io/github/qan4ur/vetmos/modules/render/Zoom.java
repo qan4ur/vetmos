@@ -221,7 +221,18 @@ public class Zoom extends Module {
         return true;
     }
 
+    private final BoolSetting scope = bool(VIEW, "scope", "Шкала зума", "Деления и текущая кратность под прицелом.", false);
+
     private void renderVignette(DrawContext ctx) {
+        if (isEnabled() && scope.get() && currentFactor > 1.01) {
+            int x = ctx.getScaledWindowWidth() / 2;
+            int y = ctx.getScaledWindowHeight() / 2 + 17;
+            for (int i = -4; i <= 4; i++) {
+                int left = x + i * 5;
+                ctx.fill(left, y, left + 1, y + (i % 2 == 0 ? 4 : 2), 0xCCFFFFFF);
+            }
+            ctx.drawCenteredTextWithShadow(mc.textRenderer, String.format(java.util.Locale.ROOT, "%.1f×", currentFactor), x, y + 6, 0xFFFFFFFF);
+        }
         if (!isEnabled() || !vignette.get() || currentFactor <= 1.001) return;
         double fullAt = Math.max(1.5, targetLevel);
         float amount = (float) Math.max(0, Math.min(1, Math.log(currentFactor) / Math.log(fullAt)));

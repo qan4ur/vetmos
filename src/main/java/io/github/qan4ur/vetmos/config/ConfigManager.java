@@ -70,8 +70,27 @@ public final class ConfigManager {
     public static void load() {
         readState();
         migrateLegacy();
+        if (!Files.exists(DIR.resolve("starter-profiles-v1"))) {
+            installStarter("Чистый PvP", Set.of("target-hud", "custom-crosshair", "hit-particles", "armor-hud", "zoom"));
+            installStarter("Минимум HUD", Set.of("custom-crosshair", "fps-hud"));
+            if (profileExists("Чистый PvP") && profileExists("Минимум HUD")) {
+                try { Files.createFile(DIR.resolve("starter-profiles-v1")); }
+                catch (IOException e) { Vetmos.LOG.warn("Could not record starter profiles", e); }
+            }
+        }
         JsonObject root = read(profileFile(currentProfile));
         apply(root);
+    }
+
+    private static void installStarter(String name, Set<String> enabled) {
+        if (profileExists(name)) return;
+        JsonObject root = defaultsJson();
+        JsonObject modules = root.getAsJsonObject("modules");
+        for (Module module : ModuleManager.all()) {
+            if (module.category != io.github.qan4ur.vetmos.module.Category.CLIENT)
+                modules.getAsJsonObject(module.name).addProperty("enabled", enabled.contains(module.name));
+        }
+        write(profileFile(name), root);
     }
 
     public static void save() {
@@ -121,6 +140,25 @@ public final class ConfigManager {
 
     public static boolean profileExists(String name) {
         return Files.exists(profileFile(name));
+    }
+
+    public static Map<String, HudPosition> previewLayout(String name) {
+        Map<String, HudPosition> layout = new LinkedHashMap<>();
+        if (!isValidProfileName(name)) return layout;
+        JsonObject root = name.equals(currentProfile) ? toJson() : read(profileFile(name));
+        if (root == null || !root.has("modules") || !root.get("modules").isJsonObject()) return layout;
+        JsonObject modules = root.getAsJsonObject("modules");
+        JsonObject hud = root.has("hud") && root.get("hud").isJsonObject() ? root.getAsJsonObject("hud") : new JsonObject();
+        for (Module module : HudManager.hudModules()) {
+            JsonElement entry = modules.get(module.name);
+            if (entry == null || !entry.isJsonObject()) continue;
+            JsonElement enabled = entry.getAsJsonObject().get("enabled");
+            if (enabled == null || !enabled.isJsonPrimitive() || !enabled.getAsBoolean()) continue;
+            HudPosition fallback = ((HudModule) module).defaultHudPosition();
+            JsonElement saved = hud.get(module.name);
+            layout.put(module.name, saved != null && saved.isJsonObject() ? HudPosition.fromJson(saved.getAsJsonObject(), fallback) : fallback);
+        }
+        return layout;
     }
 
     /**

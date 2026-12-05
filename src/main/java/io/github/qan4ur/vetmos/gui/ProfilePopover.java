@@ -18,6 +18,8 @@ public class ProfilePopover extends Popover {
     private List<String> profiles = new ArrayList<>();
     private final Map<String, float[]> hovers = new HashMap<>();
     private String confirmDelete;
+    private String previewName;
+    private Map<String, io.github.qan4ur.vetmos.hud.HudPosition> preview = Map.of();
     private int first;
     private float createHover, createFlash, expHover, expFlash, impHover, impFlash;
 
@@ -44,6 +46,7 @@ public class ProfilePopover extends Popover {
 
     private void refresh() {
         profiles = ConfigManager.listProfiles();
+        previewName = null;
         first = Math.max(0, Math.min(first, profiles.size() - MAX_ROWS));
     }
 
@@ -61,19 +64,21 @@ public class ProfilePopover extends Popover {
 
     @Override
     protected int contentHeight() {
-        return newY() - y + 10 + 18 + 22;
+        return newY() - y + 10 + 18 + 22 + 38;
     }
 
     @Override
     protected void renderContent(DrawContext ctx, int mx, int my, Tooltip tip) {
         caption(ctx, Lang.ui("profiles", "Профили"), x + 8, y + 6);
         String current = ConfigManager.currentProfile();
+        String hoveredProfile = current;
         int ry = listY();
         for (int i = first; i < Math.min(profiles.size(), first + MAX_ROWS); i++) {
             String p = profiles.get(i);
             float[] hv = hovers.computeIfAbsent(p, k -> new float[2]);
             boolean hov = Paint.inside(mx, my, x + 4, ry, w - 8, ROW);
             boolean xHov = hov && Paint.inside(mx, my, x + w - 18, ry, 14, ROW);
+            if (hov) hoveredProfile = p;
             hv[0] = Anim.approach(hv[0], hov ? 1 : 0, 18);
             hv[1] = Anim.approach(hv[1], xHov ? 1 : 0, 18);
             boolean cur = p.equalsIgnoreCase(current);
@@ -94,6 +99,20 @@ public class ProfilePopover extends Popover {
             }
             ry += ROW;
         }
+        if (!hoveredProfile.equals(previewName)) {
+            previewName = hoveredProfile;
+            preview = ConfigManager.previewLayout(previewName);
+        }
+        int previewY = y + contentHeight() - 38;
+        Paint.inset(ctx, x + 8, previewY, 64, 34);
+        var screen = MinecraftClient.getInstance().getWindow();
+        for (var pos : preview.values()) {
+            int dx = (int) (pos.left(32, screen.getScaledWidth()) * 60 / screen.getScaledWidth());
+            int dy = (int) (pos.top(10, screen.getScaledHeight()) * 30 / screen.getScaledHeight());
+            Paint.rect(ctx, x + 10 + Math.clamp(dx, 0, 55), previewY + 2 + Math.clamp(dy, 0, 28), 5, 2, Palette.accent());
+        }
+        Paint.text(ctx, Paint.trim(previewName, w - 88), x + 78, previewY + 7, Palette.TEXT);
+        Paint.text(ctx, "HUD · " + preview.size(), x + 78, previewY + 19, Palette.TEXT_MUTED);
         if (profiles.size() > MAX_ROWS) {
             int trackH = MAX_ROWS * ROW;
             int thumbH = Math.max(10, trackH * MAX_ROWS / profiles.size());

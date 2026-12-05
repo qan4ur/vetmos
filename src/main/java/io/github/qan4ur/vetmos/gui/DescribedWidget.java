@@ -12,6 +12,7 @@ public class DescribedWidget extends Widget {
     private static final int LINE_H = 7;
 
     final SettingWidget<?> inner;
+    boolean compact;
     private String cachedText;
     private int cachedWidth = -1;
     private List<OrderedText> lines = List.of();
@@ -26,6 +27,7 @@ public class DescribedWidget extends Widget {
     }
 
     private List<OrderedText> lines() {
+        if (compact) return List.of();
         String text = inner.setting().displayDescription();
         int width = Math.max(40, w - 2);
         if (text == null || text.isBlank()) return List.of();
@@ -49,6 +51,7 @@ public class DescribedWidget extends Widget {
         inner.y = y;
         inner.w = w;
         inner.render(ctx, mx, my, tip);
+        if (compact && isHovered(mx, my)) tip.offer("setting:" + inner.setting().name, inner.setting().displayDescription());
         int ty = y + inner.height() + 1;
         var m = ctx.getMatrices();
         for (OrderedText line : lines()) {

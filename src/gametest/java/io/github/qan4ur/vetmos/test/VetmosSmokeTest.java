@@ -26,6 +26,25 @@ public class VetmosSmokeTest implements FabricClientGameTest {
         context.runOnClient(client -> io.github.qan4ur.vetmos.config.ConfigManager.setWelcomeShown(true));
         try (TestSingleplayerContext sp = context.worldBuilder().create()) {
             sp.getClientWorld().waitForChunksRender();
+            context.runOnClient(client -> {
+                var particles = client.options.getParticles();
+                var previous = particles.getValue();
+                var layout = io.github.qan4ur.vetmos.config.ConfigManager.previewLayout("Минимум HUD");
+                if (!layout.keySet().equals(java.util.Set.of("custom-crosshair", "fps-hud")))
+                    throw new AssertionError("Unexpected starter HUD: " + layout.keySet());
+                try {
+                    particles.setValue(Enum.valueOf(previous.getDeclaringClass(), "MINIMAL"));
+                    client.particleManager.tick();
+                    int before = Integer.parseInt(client.particleManager.getDebugString());
+                    var hits = ModuleManager.get(io.github.qan4ur.vetmos.modules.combat.HitParticles.class);
+                    hits.onAttack(client.player);
+                    client.particleManager.tick();
+                    int after = Integer.parseInt(client.particleManager.getDebugString());
+                    if (after <= before) throw new AssertionError("Vetmos hit particles missing on Minimal");
+                } finally {
+                    particles.setValue(previous);
+                }
+            });
             sp.getServer().runCommand("time set noon");
             sp.getServer().runCommand("gamemode survival @a");
             sp.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantments={protection:4}]");
@@ -96,6 +115,11 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(CustomCrosshair.class)));
             context.waitTicks(30);
             context.takeScreenshot("vetmos-4-clickgui-crosshair");
+
+            context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.combat.HitParticles.class)));
+            context.waitTicks(40);
+            context.runOnClient(client -> client.getToastManager().clear());
+            context.takeScreenshot("vetmos-hit-particles");
 
             context.setScreen(() -> new io.github.qan4ur.vetmos.gui.MoveElementScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.vanilla.ScoreboardHud.class)));
             context.waitTicks(20);

@@ -56,6 +56,24 @@ public final class Lang {
         LangEnCombat.register();  // damage numbers, hitboxes
         LangEnVanilla.register(); // movable vanilla HUD (scoreboard, boss bar, titles)
         LangEnZoom.register();    // zoom
+        en("zoom.scope", "Zoom scale");
+        en("zoom.scope#desc", "Show tick marks and magnification below the crosshair.");
+        en("landing-ring", "Landing ring");
+        en("landing-ring#desc", "A ring of dust at your feet when you land.");
+        en("landing-ring.color", "Colour");
+        en("landing-ring.color#desc", "Tint of the landing ring.");
+        en("landing-ring.radius", "Radius");
+        en("landing-ring.radius#desc", "Ring radius in blocks.");
+        en("ambient-dust", "Ambient dust");
+        en("ambient-dust#desc", "Drifting particles around the player.");
+        en("ambient-dust.color", "Colour");
+        en("ambient-dust.color#desc", "Tint of the drifting dust.");
+        en("ambient-dust.amount", "Density");
+        en("ambient-dust.amount#desc", "Particles emitted in each burst.");
+        en("keybind-hud", "Keybinds");
+        en("keybind-hud#desc", "Shows assigned module keys.");
+        en("marker-hud", "Markers");
+        en("marker-hud#desc", "Distance to your last death and pinned chat coordinates in this dimension.");
         LangEnMacros.register();  // macros
         io.github.qan4ur.vetmos.gui.GuiLang.register(); // fixed GUI strings (ui:...)
     }

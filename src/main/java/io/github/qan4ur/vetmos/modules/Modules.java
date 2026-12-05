@@ -33,6 +33,8 @@ public final class Modules {
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.vanilla.TitlesHud());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.vanilla.ActionBarHud());
         ModuleManager.register(new ItemCounter());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.KeybindHud());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.MarkerHud());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.FpsHud());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.PingHud());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.CoordsHud());
@@ -62,6 +64,8 @@ public final class Modules {
 
         // Мир
         ModuleManager.register(new BlockOutline());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.LandingRing());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.AmbientDust());
         ModuleManager.register(new CustomSkyFog());
         ModuleManager.register(new WorldBorder());
     }

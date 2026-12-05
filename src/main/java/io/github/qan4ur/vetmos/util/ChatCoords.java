@@ -47,6 +47,9 @@ public final class ChatCoords {
                 .withHoverEvent(new HoverEvent.ShowText(hover))
                 .withUnderline(true);
             out.append(Text.literal(m.group()).setStyle(linked));
+            out.append(Text.literal(" ◇").setStyle(Style.EMPTY
+                .withClickEvent(new ClickEvent.SuggestCommand(".mark " + value))
+                .withHoverEvent(new HoverEvent.ShowText(Text.literal(Lang.isEnglish() ? "Pin coordinates" : "Поставить метку")))));
             changed[0] = true;
             pos = m.end();
             m = findFrom(segment, pos);

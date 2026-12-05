@@ -61,6 +61,11 @@ public class SettingsWindow {
     private boolean dragging;
     private double dragDX, dragDY;
     private float time;
+    private static final net.minecraft.item.ItemStack PREVIEW_SWORD = net.minecraft.item.Items.IRON_SWORD.getDefaultStack();
+    private boolean alternatePreview;
+    private int previewButtonY;
+    private float previewStart;
+    private static boolean compactRows;
 
     public SettingsWindow(Module module, boolean instant) {
         this.module = module;
@@ -247,13 +252,14 @@ public class SettingsWindow {
         m.translate(-(x + w / 2f), -(y + h / 2f) + (1 - e) * 4);
 
         // frame: translucent panel, thin double frame, a separator under the header
+        Paint.rect(ctx, x, y, w, h, 0xFF121418);
         Paint.panel(ctx, x, y, w, h, Paint.MODAL_BG);
         Paint.rect(ctx, x + 4, y + HEADER_H - 1, w - 8, 1, 0x30FFFFFF);
 
         renderHeader(ctx, mx, my, tip);
 
         int bodyY = y + HEADER_H + 6, bodyH = h - HEADER_H - 12;
-        prevW = w >= 440 ? 124 : 100;
+        prevW = w >= 440 ? 142 : 104;
         prevX = x + w - prevW - 6;
         int tabsX = x + 6;
         boolean hasTabs = groups.size() > 1;
@@ -342,8 +348,7 @@ public class SettingsWindow {
         }
         if (!searching) {
             int ay = Math.round(tabAnimY);
-            Paint.outline(ctx, tx + 1, ay - 1, TAB_W - 2, TAB_H + 1, 0, 0xE0D8D8D8);
-            Paint.outline(ctx, tx + 2, ay, TAB_W - 4, TAB_H - 1, 0, 0xE0D8D8D8);
+            Paint.rect(ctx, tx + 2, ay, TAB_W - 4, TAB_H - 1, Palette.accentA(24));
             Paint.rect(ctx, tx + 3, ay + 3, 2, TAB_H - 7, Theme.accentAt((float) tab / Math.max(1, groups.size())) | 0xFF000000);
         }
         ctx.disableScissor();
@@ -352,9 +357,14 @@ public class SettingsWindow {
     private void renderSettings(DrawContext ctx, int mx, int my, Tooltip tip, int sx, int sy, int sw, int sh) {
         search.x = sx;
         search.y = sy;
-        search.w = sw;
+        String mode = Lang.isEnglish() ? "Details" : "Подписи";
+        int modeWidth = Paint.width(mode) + 10;
+        search.w = sw - modeWidth - 3;
         search.h = 14;
         search.render(ctx, mx, my);
+        int modeX = sx + search.w + 3;
+        Paint.slot(ctx, modeX, sy, modeWidth, 14, Paint.inside(mx, my, modeX, sy, modeWidth, 14) ? 1 : 0, compactRows ? 0 : 0.45f);
+        Paint.textCentered(ctx, mode, modeX + modeWidth / 2, sy + 3, compactRows ? Palette.TEXT_MUTED : Palette.TEXT);
 
         listX = sx;
         listY = sy + 18;
@@ -364,6 +374,7 @@ public class SettingsWindow {
         contentH = 2;
         for (Widget wd : visible) {
             wd.w = listW - 6;
+            if (wd instanceof DescribedWidget row) row.compact = compactRows;
             contentH += wd.height();
         }
         contentH += 4;
@@ -413,6 +424,10 @@ public class SettingsWindow {
         if (resetPosition == null && macroEditor == null) boxH = Math.min(boxH, 92);
         if (macroEditor != null) boxH = Math.min(ph - 24, 160);
         Paint.inset(ctx, px, py, pw, boxH);
+        boolean crosshair = module instanceof io.github.qan4ur.vetmos.modules.render.CustomCrosshair;
+        boolean hits = module instanceof io.github.qan4ur.vetmos.modules.combat.HitParticles;
+        boolean target = module instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud;
+        if (crosshair && alternatePreview) Paint.rect(ctx, px + 1, py + 1, pw - 2, boxH - 2, 0xFFD9D9D9);
         // faint grid
         for (int gx = px + 8; gx < px + pw; gx += 8) Paint.rect(ctx, gx, py + 1, 1, boxH - 2, 0x08FFFFFF);
         for (int gy = py + 8; gy < py + boxH; gy += 8) Paint.rect(ctx, px + 1, gy, pw - 2, 1, 0x08FFFFFF);
@@ -429,7 +444,9 @@ public class SettingsWindow {
                 pm.translate((float) (px + pw / 2.0 - hw * s / 2), (float) (py + 4 + boxH / 2.0 - hh * s / 2));
                 pm.scale(s, s);
                 float delta = MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(true);
-                hud.renderHud(ctx, delta, true);
+                if (hud instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud card && previewStart > 0)
+                    card.renderDamagePreview(ctx, time - previewStart);
+                else hud.renderHud(ctx, delta, true);
             } catch (Throwable t) {
                 failed = true;
             } finally {
@@ -448,6 +465,10 @@ public class SettingsWindow {
             resetPosition.render(ctx, mx, my, tip);
         } else if (macroEditor != null) {
             renderMacroHowTo(ctx, px, py, pw, boxH);
+        } else if (module instanceof io.github.qan4ur.vetmos.modules.combat.HitParticles particles) {
+            ctx.drawItem(PREVIEW_SWORD,
+                px + pw / 2 - 8, py + (boxH + 12) / 2 - 8);
+            particles.drawPreview(ctx, px, py + 12, pw, boxH - 12, time - previewStart, alternatePreview);
         } else {
             // placeholder: a big category glyph, the state and the module's colours
             float pulse = 0.5f + 0.5f * (float) Math.sin(time * 2);
@@ -477,6 +498,16 @@ public class SettingsWindow {
 
         // the module description, always visible
         int dy = py + boxH + (resetPosition != null ? 40 : 6);
+        previewButtonY = -1;
+        if (crosshair || hits || target) {
+            previewButtonY = dy;
+            Paint.slot(ctx, px, dy, pw, 14, Paint.inside(mx, my, px, dy, pw, 14) ? 1 : 0, 0);
+            String action = crosshair ? (Lang.isEnglish() ? "Switch background" : "Сменить фон")
+                : (alternatePreview ? (Lang.isEnglish() ? "Play hit" : "Показать удар") : (Lang.isEnglish() ? "Play crit" : "Показать крит"));
+            if (target) action = Lang.isEnglish() ? "Simulate damage" : "Получить урон";
+            Paint.textCentered(ctx, action, px + pw / 2, dy + 3, Palette.TEXT);
+            dy += 18;
+        }
         int maxY = py + ph;
         List<OrderedText> lines = Paint.wrap(module.displayDescription(), Math.round(pw / 0.75f));
         var m = ctx.getMatrices();
@@ -522,6 +553,11 @@ public class SettingsWindow {
             && Paint.inside(mx, my, listX - 2, listY, listW + 4, listH))) macroEditor.blurAll();
         for (HeaderButton b : buttons) if (b.click(mx, my, button)) return true;
         if (keybind.mouseClicked(mx, my, button)) return true;
+        if (button == 0 && previewButtonY > 0 && Paint.inside(mx, my, prevX, previewButtonY, prevW, 14)) {
+            alternatePreview = !alternatePreview;
+            previewStart = time;
+            return true;
+        }
         if (button == 0 && Paint.inside(mx, my, switchX - 2, switchY - 3, 22, 14)) {
             module.toggle();
             Widget.click(module.isEnabled() ? 1.25f : 0.9f);
@@ -533,6 +569,10 @@ public class SettingsWindow {
                 dragDX = mx - x;
                 dragDY = my - y;
             }
+            return true;
+        }
+        if (button == 0 && Paint.inside(mx, my, search.x + search.w + 3, search.y, listW - search.w - 3, 14)) {
+            compactRows = !compactRows;
             return true;
         }
         search.mouseClicked(mx, my, button);

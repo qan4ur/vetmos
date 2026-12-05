@@ -35,6 +35,11 @@ public final class CommandManager {
                 case "toggle", "t" -> toggle(rest);
                 case "bind" -> bind(rest);
                 case "binds" -> binds();
+                case "mark" -> {
+                    if (rest.length != 3) ChatUtil.error(".mark X Y Z");
+                    else ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.info.MarkerHud.class)
+                        .pin(Double.parseDouble(rest[0]), Double.parseDouble(rest[1]), Double.parseDouble(rest[2]));
+                }
                 case "unbind" -> bind(rest.length > 0 ? new String[] { rest[0], "none" } : rest);
                 case "settings", "set", "s" -> settings(rest);
                 case "reset" -> reset(rest);

@@ -324,6 +324,23 @@ public class TargetHud extends Module implements HudModule {
         layoutH = h;
     }
 
+    public void renderDamagePreview(DrawContext ctx, double elapsed) {
+        previewSnapshot();
+        float hp = health;
+        double shown = dispHealth, trail = trailHealth;
+        try {
+            double recovery = Math.max(0, Math.min(1, elapsed - 1.2));
+            health = (float) (hp * (0.55 + 0.45 * recovery));
+            dispHealth = health + (hp - health) * Math.exp(-elapsed * 12);
+            trailHealth = health + (hp - health) * Math.exp(-elapsed * 3);
+            render(ctx, 1);
+        } finally {
+            health = hp;
+            dispHealth = shown;
+            trailHealth = trail;
+        }
+    }
+
     private void render(DrawContext ctx, double fade) {
         TextRenderer tr = mc.textRenderer;
         layout();
