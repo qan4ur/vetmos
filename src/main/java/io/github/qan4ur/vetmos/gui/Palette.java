@@ -3,22 +3,22 @@ package io.github.qan4ur.vetmos.gui;
 import io.github.qan4ur.vetmos.util.Theme;
 
 /**
- * GUI colors: a monochrome base (near-black panels, white text, grey lines) plus one accent color read live from
+ * GUI colors: a graphite base (near-black panels, white text, grey lines) plus one accent color read live from
  * {@code Theme.accent()} every frame, so changing the accent in the "Интерфейс" module recolors the GUI at once.
  */
 public final class Palette {
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_IDLE = 0xFFD2D2D2;
     public static final int TEXT_SECONDARY = 0xFFBDBDBD;
-    public static final int TEXT_MUTED = 0xFF8A8A8A;
-    public static final int TEXT_FAINT = 0xFF5E5E5E;
+    public static final int TEXT_MUTED = 0xFF9B9DA5;
+    public static final int TEXT_FAINT = 0xFF858891;
 
-    public static final int PANEL_TOP = 0xEC161616;
-    public static final int PANEL_BOTTOM = 0xEC0B0B0B;
-    public static final int HEADER_TOP = 0xFF262626;
-    public static final int HEADER_BOTTOM = 0xFF151515;
-    public static final int HEADER_TOP_HOVER = 0xFF303030;
-    public static final int HEADER_BOTTOM_HOVER = 0xFF1B1B1B;
+    public static final int PANEL_TOP = 0xF01B1C22;
+    public static final int PANEL_BOTTOM = 0xF0131419;
+    public static final int HEADER_TOP = 0xFF292B34;
+    public static final int HEADER_BOTTOM = 0xFF1C1E25;
+    public static final int HEADER_TOP_HOVER = 0xFF343641;
+    public static final int HEADER_BOTTOM_HOVER = 0xFF24262F;
     public static final int OUTLINE = 0x2EFFFFFF;
     public static final int SHEEN = 0x1CFFFFFF;
     public static final int SHADOW = 0xB0000000;
