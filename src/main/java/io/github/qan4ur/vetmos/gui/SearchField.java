@@ -34,6 +34,7 @@ public class SearchField implements TextInput {
     }
 
     public void setFocused(boolean focused) {
+        if (focused && !this.focused) lastEdit = System.currentTimeMillis();
         this.focused = focused;
     }
 
@@ -47,12 +48,13 @@ public class SearchField implements TextInput {
         int ty = y + (h - 8) / 2;
         if (icon) Paint.text(ctx, "⌕", x + 5, ty, Anim.mix(Palette.TEXT_FAINT, Palette.accent(), focusAnim));
         int tx = x + (icon ? 15 : 5);
-        int maxW = w - (icon ? 20 : 10) - 8;
+        int rightPadding = text.isEmpty() ? 5 : 14;
+        int maxW = Math.max(0, x + w - rightPadding - tx);
         if (text.isEmpty()) {
             Paint.text(ctx, Paint.trim(placeholder.get(), maxW), tx, ty, Palette.TEXT_FAINT);
         } else {
             String shown = text;
-            while (Paint.width(shown) > maxW && shown.length() > 1) shown = shown.substring(1);
+            while (Paint.width(shown) > maxW && !shown.isEmpty()) shown = shown.substring(1);
             Paint.text(ctx, shown, tx, ty, Palette.TEXT);
             tx += Paint.width(shown);
         }
@@ -61,7 +63,8 @@ public class SearchField implements TextInput {
 
         if (!text.isEmpty()) {
             boolean xh = Paint.inside(mx, my, x + w - 12, y, 12, h);
-            Paint.text(ctx, "×", x + w - 9, ty, xh ? Palette.accent() : Palette.TEXT_MUTED);
+            if (xh) Paint.round(ctx, x + w - 12, y + 2, 10, h - 4, 3, 0x24FFFFFF);
+            Paint.textCentered(ctx, "×", x + w - 7, ty, xh ? Palette.TEXT : Palette.TEXT_MUTED);
         }
     }
 
@@ -71,10 +74,10 @@ public class SearchField implements TextInput {
                 text = "";
                 lastEdit = System.currentTimeMillis();
             }
-            focused = true;
+            setFocused(true);
             return true;
         }
-        focused = false;
+        setFocused(false);
         return false;
     }
 
