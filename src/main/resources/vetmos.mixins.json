@@ -23,6 +23,7 @@
     "SwingHeldItemRendererMixin",
     "SwingLivingEntityMixin",
     "TitlesInGameHudAccessor",
+    "VetmosFontStorageMixin",
     "WorldBorderRenderingMixin",
     "ZoomGameRendererMixin",
     "ZoomMouseMixin"

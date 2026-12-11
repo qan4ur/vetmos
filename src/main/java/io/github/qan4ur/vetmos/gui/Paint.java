@@ -3,7 +3,6 @@ package io.github.qan4ur.vetmos.gui;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import io.github.qan4ur.vetmos.util.Theme;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
@@ -92,7 +91,7 @@ public final class Paint {
     /** Rectangle with slightly rounded corners (radius clamped to {@link #UI_R}) and a vertical gradient. */
     public static void roundGradient(DrawContext ctx, int x, int y, int w, int h, int r, int topColor, int bottomColor,
                                      boolean top, boolean bottom) {
-        roundRaw(ctx, x, y, w, h, Math.min(r, UI_R), topColor, bottomColor, top, bottom);
+        roundRaw(ctx, x, y, w, h, Math.min(r, Palette.oled ? MAX_R : UI_R), topColor, bottomColor, top, bottom);
     }
 
     private static void roundRaw(DrawContext ctx, int x, int y, int w, int h, int r, int topColor, int bottomColor,
@@ -124,7 +123,7 @@ public final class Paint {
 
     /** 1px outline (radius clamped to {@link #UI_R}). */
     public static void outline(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
-        outlineRaw(ctx, x, y, w, h, Math.min(r, UI_R), color);
+        outlineRaw(ctx, x, y, w, h, Math.min(r, Palette.oled ? MAX_R : UI_R), color);
     }
 
     private static void outlineRaw(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
@@ -216,6 +215,12 @@ public final class Paint {
         outlineRaw(ctx, x + 1, y + 1, w - 2, h - 2, 1, FRAME_INNER);
     }
 
+    /** Quiet, nearly opaque content surface over the glass shell. */
+    public static void surface(DrawContext ctx, int x, int y, int w, int h) {
+        round(ctx, x, y, w, h, 7, 0xE5101010);
+        outline(ctx, x, y, w, h, 7, 0x26FFFFFF);
+    }
+
     /** Slightly lighter inset area inside a modal (tab column, preview box). */
     public static void inset(DrawContext ctx, int x, int y, int w, int h) {
         roundRaw(ctx, x, y, w, h, 1, 0x16FFFFFF, 0x16FFFFFF, true, true);
@@ -233,6 +238,14 @@ public final class Paint {
     /** Flat button: translucent dark fill, centered white text and a 2px line along the bottom edge. */
     public static void button(DrawContext ctx, int x, int y, int w, int h, Text label, float hover, float flash, boolean enabled) {
         float f = Math.max(hover, flash);
+        if (Palette.oled) {
+            int fill = enabled ? Anim.mix(0xFF1A1A1A, 0xFF343434, f) : 0xFF141414;
+            round(ctx, x, y, w, h, 4, fill);
+            outline(ctx, x, y, w, h, 4, Anim.mix(0x26FFFFFF, 0x52FFFFFF, f));
+            textCentered(ctx, trim(label, w - 6), x + w / 2, y + (h - 8) / 2,
+                enabled ? Palette.TEXT : Palette.TEXT_MUTED);
+            return;
+        }
         int fill = enabled ? Anim.mix(0xB0101010, 0xD0333333, f) : 0xA0080808;
         int line = enabled ? Anim.mix(0xFF9A9A9A, Anim.mix(0xFFFFFFFF, Palette.accent(), 0.5f), f) : 0xFF555555;
         roundRaw(ctx, x, y, w, h, 1, fill, fill, true, true);
@@ -244,21 +257,37 @@ public final class Paint {
 
     /** Rounded switch with an accent track in the on state. */
     public static void toggle(DrawContext ctx, int x, int y, int w, int h, float on, float hover) {
-        int track = Anim.mix(0xFF252730, Palette.accent(), on);
+        int track = Palette.oled ? Anim.mix(0xFF303030, 0xFF777777, on) : Anim.mix(0xFF252730, Palette.accent(), on);
         round(ctx, x, y, w, h, h / 2, track);
         outline(ctx, x, y, w, h, h / 2, Anim.mix(0x38FFFFFF, 0x70FFFFFF, hover));
         int knobSize = h - 4;
         int knobX = Math.round(x + 2 + on * (w - h));
-        int knob = Anim.mix(Anim.mix(Palette.TEXT_SECONDARY, Palette.TEXT, hover), Palette.onAccent(), on);
+        int knob = Anim.mix(Anim.mix(Palette.TEXT_SECONDARY, Palette.TEXT, hover), Palette.oled ? 0xFFE3E3E3 : Palette.onAccent(), on);
         round(ctx, knobX, y + 2, knobSize, knobSize, knobSize / 2, knob);
+        if (Palette.oled && on > 0.85f && knobSize >= 5) {
+            int cx = knobX + knobSize / 2;
+            int cy = y + h / 2;
+            rect(ctx, cx - 2, cy, 1, 1, 0xFF292929);
+            rect(ctx, cx - 1, cy + 1, 1, 1, 0xFF292929);
+            rect(ctx, cx, cy, 1, 1, 0xFF292929);
+            rect(ctx, cx + 1, cy - 1, 1, 1, 0xFF292929);
+        }
     }
 
     /** Flat slider bar with a bottom line, a filled part and a solid rectangular handle. t / hover 0..1. */
     public static void slider(DrawContext ctx, int x, int y, int w, int h, float t, float hover) {
+        if (Palette.oled) {
+            int center = y + h / 2;
+            int fill = Math.round(Math.max(0, w - 6) * t);
+            round(ctx, x, center - 2, w, 4, 2, 0xFF343434);
+            round(ctx, x, center - 2, fill + 3, 4, 2, 0xFFABABAB);
+            round(ctx, x + fill, center - 3, 6, 6, 3, Anim.mix(0xFFD5D5D5, 0xFFEEEEEE, hover));
+            return;
+        }
         roundRaw(ctx, x, y, w, h, 1, 0xB0101010, 0xB0101010, true, true);
         int fw = Math.round((w - 2) * t);
         if (fw > 0) gradientH(ctx, x + 1, y + 1, fw, h - 3,
-            Anim.withAlpha(Theme.accentAt(0), 70), Anim.withAlpha(Theme.accentAt(Math.max(0.01f, t)), 130));
+            Anim.withAlpha(Palette.accentAt(0), 70), Anim.withAlpha(Palette.accentAt(Math.max(0.01f, t)), 130));
         rect(ctx, x, y + h - 2, w, 2, Anim.mix(0xFF9A9A9A, 0xFFFFFFFF, hover));
         int hw = 6 + Math.round(2 * hover);
         int hx = Math.max(x, Math.min(x + w - hw, x + 1 + fw - hw / 2));
@@ -268,6 +297,12 @@ public final class Paint {
 
     /** Dark text-field cell with a thin frame (accent when focused). */
     public static void field(DrawContext ctx, int x, int y, int w, int h, float hover, float focus) {
+        if (Palette.oled) {
+            int fill = Anim.mix(0xFF171717, 0xFF222222, Math.max(hover, focus));
+            round(ctx, x, y, w, h, 5, fill);
+            outline(ctx, x, y, w, h, 5, Anim.mix(0x22FFFFFF, 0x68FFFFFF, focus));
+            return;
+        }
         int fill = Anim.mix(0xB00C0C0E, 0xC0161618, Math.max(hover * 0.5f, focus));
         roundRaw(ctx, x, y, w, h, 1, fill, fill, true, true);
         outlineRaw(ctx, x, y, w, h, 1, Anim.mix(Anim.mix(0x40FFFFFF, 0x70FFFFFF, hover), Palette.accent(), focus));
@@ -275,6 +310,11 @@ public final class Paint {
 
     /** Tooltip box: near-black fill and a 2px light-grey frame. */
     public static void tooltipBox(DrawContext ctx, int x, int y, int w, int h) {
+        if (Palette.oled) {
+            round(ctx, x, y, w, h, 5, 0xFA141414);
+            outline(ctx, x, y, w, h, 5, 0x39FFFFFF);
+            return;
+        }
         rect(ctx, x, y, w, h, 0xE0101014);
         outlineRaw(ctx, x, y, w, h, 0, 0xB0B8B8B8);
         outlineRaw(ctx, x + 1, y + 1, w - 2, h - 2, 0, 0x60B8B8B8);
@@ -360,6 +400,10 @@ public final class Paint {
 
     /** Text scaled around its top-left corner. */
     public static void textScaled(DrawContext ctx, String s, float x, float y, float scale, int color) {
+        textScaled(ctx, styled(s), x, y, scale, color);
+    }
+
+    public static void textScaled(DrawContext ctx, Text s, float x, float y, float scale, int color) {
         var m = ctx.getMatrices();
         m.pushMatrix();
         m.translate(x, y);

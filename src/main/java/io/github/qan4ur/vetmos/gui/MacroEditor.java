@@ -271,7 +271,7 @@ public class MacroEditor extends Widget {
             if (!name.isFocused() && !name.text().equals(m.name)) name.setText(m.name);
 
             Paint.slot(ctx, x, y, w, h, 0, m.enabled ? 0.25f : 0);
-            if (m.enabled) Paint.rect(ctx, x + 1, y + 2, 2, h - 4, Theme.accentAt((y % 300) / 300f) | 0xFF000000);
+            if (m.enabled) Paint.rect(ctx, x + 1, y + 2, 2, h - 4, Palette.accentAt((y % 300) / 300f) | 0xFF000000);
 
             // row 1: switch, name, key, test, delete
             int r1 = y + 5;

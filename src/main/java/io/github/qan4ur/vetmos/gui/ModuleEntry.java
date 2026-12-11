@@ -2,33 +2,27 @@ package io.github.qan4ur.vetmos.gui;
 
 import io.github.qan4ur.vetmos.module.Module;
 import io.github.qan4ur.vetmos.util.Lang;
-import io.github.qan4ur.vetmos.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** A module row: LMB toggles, RMB or the ⚙ button opens the settings window. */
+/** A module row with separate controls for selection and enabling the module. */
 public class ModuleEntry {
-    public static final int ROW_H = 15;
-    private static final int PAD_X = 6;
-    private static final int GEAR_W = 13;
+    public static final int ROW_H = 22;
+    private static final int SWITCH_W = 20;
+    private static final int SWITCH_H = 10;
 
     public final Module module;
     private final Consumer<Module> openSettings;
-    private float hover, gearHover, on, focusPulse;
+    private float hover, toggleHover, on;
 
-    private int x, y, w;
-    private int clipTop = Integer.MIN_VALUE, clipBottom = Integer.MAX_VALUE;
+    private int x, y, w, clipTop, clipBottom;
 
     public ModuleEntry(Module module, Consumer<Module> openSettings) {
         this.module = module;
         this.openSettings = openSettings;
         this.on = module.isEnabled() ? 1 : 0;
-    }
-
-    public void pulse() {
-        focusPulse = 1;
     }
 
     /** Matches the displayed title, the Russian title and the command name. */
@@ -41,70 +35,53 @@ public class ModuleEntry {
             || module.name.replace('-', ' ').toLowerCase(Locale.ROOT).contains(q);
     }
 
-    public int height() {
-        return ROW_H;
+    private boolean toggleHit(double mx, double my) {
+        return Paint.inside(mx, my, x + w - SWITCH_W - 10, y, SWITCH_W + 10, ROW_H - 2);
     }
 
-    private boolean gearHit(double mx, double my) {
-        return Paint.inside(mx, my, x + w - GEAR_W - 1, y, GEAR_W + 1, ROW_H);
-    }
-
-    public int render(DrawContext ctx, int x, int y, int w, int mx, int my, Tooltip tip, int clipTop, int clipBottom) {
+    public void render(DrawContext ctx, int x, int y, int w, int mx, int my, Tooltip tip,
+                       int clipTop, int clipBottom, boolean selected) {
         this.x = x;
         this.y = y;
         this.w = w;
         this.clipTop = clipTop;
         this.clipBottom = clipBottom;
-        boolean mouseIn = my >= clipTop && my < clipBottom;
-        boolean rowHov = mouseIn && Paint.inside(mx, my, x, y, w, ROW_H);
-        boolean gh = rowHov && gearHit(mx, my);
-        hover = Anim.approach(hover, rowHov ? 1 : 0, 18);
-        gearHover = Anim.approach(gearHover, gh ? 1 : 0, 18);
-        on = Anim.approach(on, module.isEnabled() ? 1 : 0, 12);
-        focusPulse = Anim.approach(focusPulse, 0, 1.2f);
+        if (y + ROW_H <= clipTop || y >= clipBottom) return;
+        boolean hovered = my >= clipTop && my < clipBottom && Paint.inside(mx, my, x, y, w, ROW_H - 2);
+        boolean overToggle = hovered && toggleHit(mx, my);
+        hover = Anim.approach(hover, hovered ? 1 : 0, 18);
+        toggleHover = Anim.approach(toggleHover, overToggle ? 1 : 0, 18);
+        on = Anim.approach(on, module.isEnabled() ? 1 : 0, 14);
 
-        int rowColor = Anim.mix(0x08101014, 0x24FFFFFF, hover);
-        rowColor = Anim.mix(rowColor, Palette.accentA(46), on);
-        Paint.round(ctx, x + 1, y, w - 2, ROW_H - 1, 3, rowColor);
-        if (focusPulse > 0.01f) {
-            float p = focusPulse * (0.6f + 0.4f * (float) Math.sin(System.currentTimeMillis() / 90.0));
-            Paint.outline(ctx, x + 1, y, w - 2, ROW_H - 1, 3, Anim.withAlpha(0xFFFFFFFF, Math.round(220 * p)));
+        int fill = Anim.mix(selected ? 0x25FFFFFF : 0x00FFFFFF, selected ? 0x37FFFFFF : 0x17FFFFFF, hover);
+        Paint.round(ctx, x, y, w, ROW_H - 2, 5, fill);
+        if (selected) Paint.round(ctx, x + 2, y + 3, 2, ROW_H - 8, 1, Palette.TEXT_SECONDARY);
+        Paint.text(ctx, Paint.trim(module.displayTitle(), w - SWITCH_W - 24), x + 10, y + 6,
+            selected ? Palette.TEXT : Palette.TEXT_SECONDARY);
+        Paint.toggle(ctx, x + w - SWITCH_W - 5, y + (ROW_H - 2 - SWITCH_H) / 2,
+            SWITCH_W, SWITCH_H, Anim.easeInOutCubic(on), toggleHover);
+
+        if (overToggle) {
+            tip.offer(module.name + "#toggle", module.isEnabled()
+                ? Lang.ui("module-on", "\u041c\u043e\u0434\u0443\u043b\u044c \u0432\u043a\u043b\u044e\u0447\u0451\u043d")
+                : Lang.ui("module-off", "\u041c\u043e\u0434\u0443\u043b\u044c \u0432\u044b\u043a\u043b\u044e\u0447\u0435\u043d"));
+        } else if (hovered) {
+            tip.offer(module, module.displayTitle(), module.displayDescription());
         }
-        int barH = Math.round((ROW_H - 3) * Anim.easeOutCubic(on));
-        if (barH > 0) {
-            int by = y + (ROW_H - 1 - barH) / 2;
-            int c = Theme.accentAt(Math.floorMod(y + x, 400) / 400f) | 0xFF000000;
-            Paint.round(ctx, x + 2, by, 2, barH, 1, c);
-        }
-
-        int titleColor = Anim.mix(Anim.mix(0xFFB4B4B4, 0xFFECECEC, hover), Palette.TEXT, on);
-        int tx = x + PAD_X + Math.round(on * 2);
-        Paint.text(ctx, Paint.trim(module.displayTitle(), x + w - GEAR_W - 4 - tx), tx, y + 3, titleColor);
-
-        // gear button: faint until the row is hovered, turns a little when hovered itself
-        var m = ctx.getMatrices();
-        m.pushMatrix();
-        m.translate(x + w - GEAR_W / 2f - 1, y + (ROW_H - 1) / 2f);
-        m.rotate((float) (gearHover * Math.PI / 3));
-        int gc = Anim.mix(Anim.mix(Palette.TEXT_FAINT, Palette.TEXT_SECONDARY, hover), Palette.accent(), gearHover);
-        Paint.text(ctx, "⚙", -Paint.width("⚙") / 2, -4, gc);
-        m.popMatrix();
-
-        if (gh) tip.offer(module.name + "#gear", Lang.ui("open-settings", "Открыть настройки модуля (или ПКМ по строке)."));
-        else if (rowHov) tip.offer(module, module.displayTitle(), module.displayDescription());
-        return ROW_H;
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
-        if (my < clipTop || my >= clipBottom) return false;
-        if (!Paint.inside(mx, my, x, y, w, ROW_H)) return false;
-        if (button == 1 || (button == 0 && gearHit(mx, my))) {
-            Widget.click(1.1f);
-            openSettings.accept(module);
-        } else if (button == 0) {
+        if (my < clipTop || my >= clipBottom || !Paint.inside(mx, my, x, y, w, ROW_H - 2)) return false;
+        if (button == 0 && toggleHit(mx, my)) {
             module.toggle();
             Widget.click(module.isEnabled() ? 1.25f : 0.9f);
+            return true;
         }
-        return true;
+        if (button == 0 || button == 1) {
+            openSettings.accept(module);
+            Widget.click(1.1f);
+            return true;
+        }
+        return false;
     }
 }

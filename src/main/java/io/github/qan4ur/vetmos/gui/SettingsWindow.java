@@ -6,30 +6,20 @@ import io.github.qan4ur.vetmos.hud.HudModule;
 import io.github.qan4ur.vetmos.module.Module;
 import io.github.qan4ur.vetmos.setting.*;
 import io.github.qan4ur.vetmos.util.Lang;
-import io.github.qan4ur.vetmos.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.*;
 
-/**
- * Centered, draggable settings window of one module: header (title, on/off, key, reset, copy/paste, close),
- * vertical group tabs on the left, the group's settings with always-visible descriptions in the middle and a live
- * preview on the right. Lives in the ClickGUI's virtual (fit-scaled) coordinates.
- */
+/** The selected module's controls, groups and live preview inside ClickGUI. */
 public class SettingsWindow {
-    private static final int HEADER_H = 26;
-    private static final int TAB_W = 84, TAB_H = 16;
-    private static final int RADIUS = 6;
+    private static final int HEADER_H = 41;
+    private static final int TAB_W = 64, TAB_H = 18;
     private static final Gson GSON = new GsonBuilder().create();
     private static final String COPY_KEY = "vetmos-module";
 
-    /** Offset of the window from the screen center, kept for the session. */
-    private static int offX, offY;
     private static final Map<String, Integer> LAST_TAB = new HashMap<>();
 
     public final Module module;
@@ -56,10 +46,8 @@ public class SettingsWindow {
     // layout of the last frame (virtual coordinates)
     private int x, y, w, h;
     private int listX, listY, listW, listH, contentH;
-    private int prevX, prevW;
+    private int prevX, prevW, tabsX, tabsY, tabsH;
     private List<Widget> visible = new ArrayList<>();
-    private boolean dragging;
-    private double dragDX, dragDY;
     private float time;
     private static final net.minecraft.item.ItemStack PREVIEW_SWORD = net.minecraft.item.Items.IRON_SWORD.getDefaultStack();
     private boolean alternatePreview;
@@ -129,13 +117,7 @@ public class SettingsWindow {
     public void close() {
         blurInputs();
         open.set(false);
-        dragging = false;
         if (KeybindWidget.listening == keybind) KeybindWidget.listening = null;
-    }
-
-    /** Eased open amount 0..1 (for the dim layer behind the window). */
-    public float openAmount() {
-        return open.on() ? Anim.easeOutCubic(open.raw()) : Anim.easeInOutCubic(open.raw());
     }
 
     public boolean isClosing() {
@@ -212,10 +194,6 @@ public class SettingsWindow {
     }
 
     /** The macro editor tab is shown (typing then doesn't auto-focus the settings search). */
-    public boolean onMacroTab() {
-        return macroEditor != null && search.text().isBlank() && !groups.isEmpty() && MACRO_TAB.equals(groups.get(tab));
-    }
-
     public void blurInputs() {
         if (macroEditor != null) macroEditor.blurAll();
     }
@@ -229,88 +207,83 @@ public class SettingsWindow {
 
     // ---------------------------------------------------------------- render
 
-    public void render(DrawContext ctx, int mx, int my, Tooltip tip, int vw, int vh) {
+    public void render(DrawContext ctx, int mx, int my, Tooltip tip, int x, int y, int w, int h) {
         open.update();
         time += Anim.dt;
         float e = open.on() ? Anim.easeOutCubic(open.raw()) : Anim.easeInOutCubic(open.raw());
         if (e <= 0) return;
-
-        w = Math.min(vw - 20, 470);
-        h = Math.min(vh - 44, 290);
-        x = Math.max(4, Math.min(vw - w - 4, vw / 2 - w / 2 + offX));
-        y = Math.max(32, Math.min(vh - h - 4, vh / 2 - h / 2 + 10 + offY));
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
         if (!open.on()) mx = my = Widget.NO_MOUSE;
 
         float old = Paint.alpha;
         Paint.alpha = old * e;
-        var m = ctx.getMatrices();
-        m.pushMatrix();
-        // open: fade + 4px slide-up + 0.97 -> 1 scale
-        float s = 0.97f + 0.03f * e;
-        m.translate(x + w / 2f, y + h / 2f);
-        m.scale(s, s);
-        m.translate(-(x + w / 2f), -(y + h / 2f) + (1 - e) * 4);
+        ctx.enableScissor(x, y, x + w, y + h);
+        try {
+            Paint.surface(ctx, x, y, w, h);
+            renderHeader(ctx, mx, my, tip);
+            tabsX = x + 7;
+            tabsY = y + HEADER_H + 5;
+            tabsH = h - HEADER_H - 12;
+            boolean hasTabs = groups.size() > 1;
+            int contentX = hasTabs ? tabsX + TAB_W + 7 : tabsX;
+            int contentW = x + w - 8 - contentX;
+            if (hasTabs) renderTabs(ctx, mx, my, tabsX, tabsY, tabsH, tip);
 
-        // frame: translucent panel, thin double frame, a separator under the header
-        Paint.rect(ctx, x, y, w, h, 0xFF121418);
-        Paint.panel(ctx, x, y, w, h, Paint.MODAL_BG);
-        Paint.rect(ctx, x + 4, y + HEADER_H - 1, w - 8, 1, 0x30FFFFFF);
-
-        renderHeader(ctx, mx, my, tip);
-
-        int bodyY = y + HEADER_H + 6, bodyH = h - HEADER_H - 12;
-        prevW = w >= 440 ? 142 : 104;
-        prevX = x + w - prevW - 6;
-        int tabsX = x + 6;
-        boolean hasTabs = groups.size() > 1;
-        int midX = hasTabs ? tabsX + TAB_W + 6 : x + 8;
-        int midW = prevX - 8 - midX;
-
-        if (hasTabs) renderTabs(ctx, mx, my, tabsX, bodyY, bodyH, tip);
-        renderSettings(ctx, mx, my, tip, midX, bodyY, midW, bodyH);
-        renderPreview(ctx, mx, my, tip, prevX, bodyY, prevW, bodyH);
-
-        m.popMatrix();
-        Paint.alpha = old;
+            if (module instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud) {
+                renderTargetPreview(ctx, mx, my, tip, contentX, tabsY, contentW);
+                renderSettings(ctx, mx, my, tip, contentX, tabsY + 60, contentW, tabsH - 60);
+            } else {
+                prevW = Math.min(130, contentW / 3);
+                prevX = x + w - prevW - 8;
+                renderSettings(ctx, mx, my, tip, contentX, tabsY, prevX - 7 - contentX, tabsH);
+                renderPreview(ctx, mx, my, tip, prevX, tabsY, prevW, tabsH);
+            }
+        } finally {
+            ctx.disableScissor();
+            Paint.alpha = old;
+        }
     }
 
-    /** 1px line in the accent (follows the gradient) fading out at both ends. */
-    static void accentLine(DrawContext ctx, int x, int y, int w) {
-        int seg = 24;
-        for (int i = 0; i < seg; i++) {
-            int sx = x + w * i / seg, ex = x + w * (i + 1) / seg;
-            float t = (i + 0.5f) / seg;
-            float edge = Math.min(1, Math.min(t, 1 - t) * 4);
-            Paint.rect(ctx, sx, y, ex - sx, 1, Anim.withAlpha(Theme.accentAt(t), Math.round(200 * edge)));
-        }
+    private void renderTargetPreview(DrawContext ctx, int mx, int my, Tooltip tip, int x, int y, int w) {
+        int actionsW = Math.min(105, w / 3);
+        prevX = x + w - actionsW;
+        prevW = actionsW;
+        int cardW = w - actionsW - 6;
+        Paint.surface(ctx, x, y, cardW, 53);
+        Paint.text(ctx, Lang.ui("preview", "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440"), x + 5, y + 4, Palette.TEXT_MUTED);
+        renderHudPreview(ctx, (HudModule) module, x, y, cardW, 53);
+        moveButton.x = resetPosition.x = prevX;
+        moveButton.w = resetPosition.w = actionsW;
+        moveButton.y = y;
+        resetPosition.y = y + 18;
+        moveButton.render(ctx, mx, my, tip);
+        resetPosition.render(ctx, mx, my, tip);
+        previewButtonY = y + 36;
+        renderPreviewAction(ctx, mx, my, Lang.isEnglish() ? "Simulate damage" : "\u041f\u043e\u043b\u0443\u0447\u0438\u0442\u044c \u0443\u0440\u043e\u043d");
     }
 
     private void renderHeader(DrawContext ctx, int mx, int my, Tooltip tip) {
-        int cy = y + 6;
-        // right-aligned buttons
-        int bx = x + w - 6;
+        Paint.text(ctx, Paint.trim(Paint.styledBold(module.displayTitle()), w - 46), x + 8, y + 7, Palette.TEXT);
+        int swX = x + w - 28, swY = y + 6;
+        int bx = x + w - 7;
+        int cy = y + 22;
         for (int i = buttons.size() - 1; i >= 0; i--) {
-            HeaderButton b = buttons.get(i);
-            String label = b.label.get();
-            b.w = "✕".equals(label) ? 15 : Paint.width(label) + 12;
-            bx -= b.w;
-            b.x = bx;
-            b.y = cy;
-            b.h = 14;
+            HeaderButton button = buttons.get(i);
+            String label = button.label.get();
+            button.w = Math.min(64, Paint.width(label) + 10);
+            bx -= button.w;
+            button.x = bx;
+            button.y = cy;
+            button.h = 14;
             bx -= 3;
         }
-        // key bind box
-        keybind.w = Math.min(90, Math.max(50, keybind.preferredWidth()));
-        bx -= keybind.w + 2;
-        keybind.x = bx;
+        keybind.w = Math.min(88, Math.max(50, bx - x - 8));
+        keybind.x = x + 8;
         keybind.y = cy - 1;
-        // switch + title
-        int swX = bx - 26, swY = cy + 3;
-        int titleMax = swX - (x + 10) - 6;
-        Text title = Paint.trim(Paint.styledBold(module.displayTitle()), Math.max(20, titleMax - 6));
-        Paint.text(ctx, title, x + 10, y + 9, Palette.TEXT);
-        int titleEnd = x + 10 + Math.min(Paint.width(title), titleMax) + 8;
-        swX = Math.min(swX, Math.max(titleEnd, swX));
+        Paint.rect(ctx, x + 7, y + HEADER_H - 1, w - 14, 1, 0x1CFFFFFF);
 
         boolean swHov = Paint.inside(mx, my, swX - 2, swY - 3, 22, 14);
         switchHover = Anim.approach(switchHover, swHov ? 1 : 0, 18);
@@ -330,8 +303,7 @@ public class SettingsWindow {
 
     private void renderTabs(DrawContext ctx, int mx, int my, int tx, int ty, int th, Tooltip tip) {
         boolean searching = !search.text().isBlank();
-        // hotbar-like selector: cells with thin separators, the selected one framed by a 2px light square
-        Paint.inset(ctx, tx, ty, TAB_W, th);
+        Paint.surface(ctx, tx, ty, TAB_W, th);
         int target = ty + 3 + tab * TAB_H;
         if (tabAnimY < 0) tabAnimY = target;
         tabAnimY = Anim.approach(tabAnimY, target, 22);
@@ -349,7 +321,7 @@ public class SettingsWindow {
         if (!searching) {
             int ay = Math.round(tabAnimY);
             Paint.rect(ctx, tx + 2, ay, TAB_W - 4, TAB_H - 1, Palette.accentA(24));
-            Paint.rect(ctx, tx + 3, ay + 3, 2, TAB_H - 7, Theme.accentAt((float) tab / Math.max(1, groups.size())) | 0xFF000000);
+            Paint.rect(ctx, tx + 3, ay + 3, 2, TAB_H - 7, Palette.TEXT_SECONDARY);
         }
         ctx.disableScissor();
     }
@@ -363,7 +335,7 @@ public class SettingsWindow {
         search.h = 14;
         search.render(ctx, mx, my);
         int modeX = sx + search.w + 3;
-        Paint.slot(ctx, modeX, sy, modeWidth, 14, Paint.inside(mx, my, modeX, sy, modeWidth, 14) ? 1 : 0, compactRows ? 0 : 0.45f);
+        Paint.field(ctx, modeX, sy, modeWidth, 14, Paint.inside(mx, my, modeX, sy, modeWidth, 14) ? 1 : 0, compactRows ? 0 : 0.35f);
         Paint.textCentered(ctx, mode, modeX + modeWidth / 2, sy + 3, compactRows ? Palette.TEXT_MUTED : Palette.TEXT);
 
         listX = sx;
@@ -426,7 +398,6 @@ public class SettingsWindow {
         Paint.inset(ctx, px, py, pw, boxH);
         boolean crosshair = module instanceof io.github.qan4ur.vetmos.modules.render.CustomCrosshair;
         boolean hits = module instanceof io.github.qan4ur.vetmos.modules.combat.HitParticles;
-        boolean target = module instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud;
         if (crosshair && alternatePreview) Paint.rect(ctx, px + 1, py + 1, pw - 2, boxH - 2, 0xFFD9D9D9);
         // faint grid
         for (int gx = px + 8; gx < px + pw; gx += 8) Paint.rect(ctx, gx, py + 1, 1, boxH - 2, 0x08FFFFFF);
@@ -434,26 +405,7 @@ public class SettingsWindow {
         Paint.textScaled(ctx, Lang.ui("preview", "Предпросмотр"), px + 4, py + 3, 0.65f, 0xFF8A8A8A);
 
         if (module instanceof HudModule hud) {
-            ctx.enableScissor(px + 1, py + 1, px + pw - 1, py + boxH - 1);
-            var pm = ctx.getMatrices();
-            boolean failed = false;
-            pm.pushMatrix();
-            try {
-                double hw = Math.max(1, hud.getHudWidth()), hh = Math.max(1, hud.getHudHeight());
-                float s = (float) Math.min(2.0, Math.min((pw - 12) / hw, (boxH - 16) / hh));
-                pm.translate((float) (px + pw / 2.0 - hw * s / 2), (float) (py + 4 + boxH / 2.0 - hh * s / 2));
-                pm.scale(s, s);
-                float delta = MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(true);
-                if (hud instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud card && previewStart > 0)
-                    card.renderDamagePreview(ctx, time - previewStart);
-                else hud.renderHud(ctx, delta, true);
-            } catch (Throwable t) {
-                failed = true;
-            } finally {
-                pm.popMatrix();
-            }
-            if (failed) Paint.textCentered(ctx, Lang.ui("preview-error", "Предпросмотр недоступен"), px + pw / 2, py + boxH / 2 - 4, Palette.TEXT_MUTED);
-            ctx.disableScissor();
+            renderHudPreview(ctx, hud, px, py, pw, boxH);
             moveButton.x = px;
             moveButton.y = py + boxH + 3;
             moveButton.w = pw;
@@ -476,7 +428,7 @@ public class SettingsWindow {
             int r = 13;
             Paint.circle(ctx, cx, cy, r, module.isEnabled() ? Anim.withAlpha(Palette.accent(), Math.round(40 + 20 * pulse)) : 0x20FFFFFF);
             Paint.ring(ctx, cx, cy, r, module.isEnabled() ? Palette.accent() : 0x50FFFFFF);
-            String icon = CategoryPanel.icon(module.category);
+            String icon = module.category.displayTitle().substring(0, 1);
             var m = ctx.getMatrices();
             m.pushMatrix();
             m.translate(cx, cy);
@@ -499,13 +451,11 @@ public class SettingsWindow {
         // the module description, always visible
         int dy = py + boxH + (resetPosition != null ? 40 : 6);
         previewButtonY = -1;
-        if (crosshair || hits || target) {
+        if (crosshair || hits) {
             previewButtonY = dy;
-            Paint.slot(ctx, px, dy, pw, 14, Paint.inside(mx, my, px, dy, pw, 14) ? 1 : 0, 0);
             String action = crosshair ? (Lang.isEnglish() ? "Switch background" : "Сменить фон")
                 : (alternatePreview ? (Lang.isEnglish() ? "Play hit" : "Показать удар") : (Lang.isEnglish() ? "Play crit" : "Показать крит"));
-            if (target) action = Lang.isEnglish() ? "Simulate damage" : "Получить урон";
-            Paint.textCentered(ctx, action, px + pw / 2, dy + 3, Palette.TEXT);
+            renderPreviewAction(ctx, mx, my, action);
             dy += 18;
         }
         int maxY = py + ph;
@@ -520,6 +470,40 @@ public class SettingsWindow {
             m.popMatrix();
             dy += 7;
         }
+    }
+
+    private void renderHudPreview(DrawContext ctx, HudModule hud, int x, int y, int w, int h) {
+        ctx.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
+        var matrices = ctx.getMatrices();
+        matrices.pushMatrix();
+        boolean failed = false;
+        try {
+            double hw = Math.max(1, hud.getHudWidth()), hh = Math.max(1, hud.getHudHeight());
+            float scale = (float) Math.min(2, Math.min((w - 12) / hw, (h - 17) / hh));
+            matrices.translate((float) (x + (w - hw * scale) / 2), (float) (y + 6 + (h - hh * scale) / 2));
+            matrices.scale(scale, scale);
+            float delta = MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(true);
+            if (hud instanceof io.github.qan4ur.vetmos.modules.hud.TargetHud card && previewStart > 0) {
+                card.renderDamagePreview(ctx, time - previewStart);
+            } else {
+                hud.renderHud(ctx, delta, true);
+            }
+        } catch (RuntimeException ignored) {
+            failed = true;
+        } finally {
+            matrices.popMatrix();
+            ctx.disableScissor();
+        }
+        if (failed) {
+            String label = Lang.ui("preview-error", "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d");
+            Paint.textCentered(ctx, Paint.trim(label, w - 8), x + w / 2, y + h / 2 - 4, Palette.TEXT_MUTED);
+        }
+    }
+
+    private void renderPreviewAction(DrawContext ctx, int mx, int my, String label) {
+        boolean hovered = Paint.inside(mx, my, prevX, previewButtonY, prevW, 14);
+        Paint.field(ctx, prevX, previewButtonY, prevW, 14, hovered ? 1 : 0, 0);
+        Paint.textCentered(ctx, Paint.trim(label, prevW - 6), prevX + prevW / 2, previewButtonY + 3, Palette.TEXT);
     }
 
     private void renderMacroHowTo(DrawContext ctx, int px, int py, int pw, int boxH) {
@@ -563,23 +547,15 @@ public class SettingsWindow {
             Widget.click(module.isEnabled() ? 1.25f : 0.9f);
             return true;
         }
-        if (Paint.inside(mx, my, x, y, w, HEADER_H)) {
-            if (button == 0) {
-                dragging = true;
-                dragDX = mx - x;
-                dragDY = my - y;
-            }
-            return true;
-        }
+        if (Paint.inside(mx, my, x, y, w, HEADER_H)) return true;
         if (button == 0 && Paint.inside(mx, my, search.x + search.w + 3, search.y, listW - search.w - 3, 14)) {
             compactRows = !compactRows;
             return true;
         }
         search.mouseClicked(mx, my, button);
         if (groups.size() > 1) {
-            int tx = x + 6, ty = y + HEADER_H + 6;
             for (int i = 0; i < groups.size(); i++) {
-                if (button == 0 && Paint.inside(mx, my, tx + 2, ty + 3 + i * TAB_H, TAB_W - 4, TAB_H - 1)) {
+                if (button == 0 && my < tabsY + tabsH && Paint.inside(mx, my, tabsX + 2, tabsY + 3 + i * TAB_H, TAB_W - 4, TAB_H - 1)) {
                     if (tab != i) {
                         tab = i;
                         LAST_TAB.put(module.name, i);
@@ -601,19 +577,11 @@ public class SettingsWindow {
         return true;
     }
 
-    public void mouseDragged(double mx, double my, int button, int vw, int vh) {
-        if (dragging) {
-            offX = (int) Math.round(mx - dragDX - (vw / 2.0 - w / 2.0));
-            offY = (int) Math.round(my - dragDY - (vh / 2.0 - h / 2.0 + 10));
-            offX = Math.max(-vw / 2, Math.min(vw / 2, offX));
-            offY = Math.max(-vh / 2, Math.min(vh / 2, offY));
-            return;
-        }
+    public void mouseDragged(double mx, double my, int button) {
         for (List<Widget> list : byGroup.values()) for (Widget wd : list) wd.mouseDragged(mx, my, button);
     }
 
     public void mouseReleased(double mx, double my, int button) {
-        dragging = false;
         for (List<Widget> list : byGroup.values()) for (Widget wd : list) wd.mouseReleased(mx, my, button);
     }
 
@@ -643,7 +611,7 @@ public class SettingsWindow {
             boolean hov = Paint.inside(mx, my, x, y, w, h);
             hover = Anim.approach(hover, hov ? 1 : 0, 18);
             flash = Anim.approach(flash, 0, 6);
-            ButtonWidget.draw(ctx, x, y, w, h, label.get(), hover, flash);
+            ButtonWidget.draw(ctx, x, y, w, h, Paint.trim(label.get(), w - 6), hover, flash);
             if (hov) tip.offer(this, tooltip.get());
         }
 

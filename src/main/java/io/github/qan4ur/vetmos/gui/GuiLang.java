@@ -17,12 +17,13 @@ public final class GuiLang {
         ui("hud-editor-desc", "Drag HUD elements with the mouse, resize them with the wheel.");
         ui("help-desc", "Show the quick guide.");
         ui("lang-desc", "Interface language: Russian / English.");
-        ui("palette-desc", "Accent colour, gradient and language.");
+        ui("visual-palette-desc", "Accent colour and gradient for in-game visuals.");
         ui("profiles-desc", "Settings profiles: switch, create, delete, share as a code.");
         ui("gui-hint", "LMB - on/off  •  RMB or ⚙ - settings  •  wheel - scroll  •  Esc - close");
         ui("panel-hint", "LMB - drag the panel, RMB - fold or unfold.");
         ui("panel-enabled", "Modules enabled");
         ui("nothing-found", "Nothing found");
+        ui("select-module", "Select a module to view its settings.");
         ui("open-settings", "Open the module settings (or RMB on the row).");
 
         // settings window
@@ -92,7 +93,7 @@ public final class GuiLang {
         ui("welcome1-title", "Welcome to Vetmos");
         ui("welcome1-body", "The menu opens with Right Ctrl (you can change it in Minecraft's controls). Pick the interface language right here, top right.");
         ui("welcome2-title", "Modules");
-        ui("welcome2-body", "LMB on a module turns it on and off. RMB or the ⚙ icon opens the settings window: tabs on the left, a description under every setting, ↺ resets a value, a preview on the right.");
+        ui("welcome2-body", "Choose a category above and click a module name to open its settings. Use the switch in the row to turn the module on or off.");
         ui("welcome3-title", "HUD editor");
         ui("welcome3-body", "The \"HUD editor\" button at the top: drag elements with the mouse, resize them with the wheel, RMB opens an element's settings.");
         ui("welcome4-title", "Style and profiles");

@@ -147,7 +147,38 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             });
             context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.TargetHud.class)));
             context.waitTicks(30);
-            context.takeScreenshot("vetmos-6-english-purple-settings");
+            context.takeScreenshot("vetmos-6-oled-settings");
+            context.runOnClient(client -> {
+                var gui = (ClickGuiScreen) client.currentScreen;
+                for (char c : "FPS".toCharArray()) gui.charTyped(c, 0);
+            });
+            context.waitTicks(8);
+            context.runOnClient(client -> {
+                var gui = (ClickGuiScreen) client.currentScreen;
+                var fps = ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.info.FpsHud.class);
+                var target = ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.TargetHud.class);
+                int bodyX = guiField(gui, "bodyX").intValue();
+                int bodyY = guiField(gui, "bodyY").intValue();
+                int moduleW = guiField(gui, "moduleW").intValue();
+                int vw = guiField(gui, "vw").intValue();
+                int vh = guiField(gui, "vh").intValue();
+                double scale = guiField(gui, "fit").doubleValue() * guiField(gui, "openScale").doubleValue();
+                double screenX = client.getWindow().getScaledWidth() / 2.0;
+                double screenY = client.getWindow().getScaledHeight() / 2.0;
+                double rowY = screenY + (bodyY + 15 - vh / 2.0) * scale;
+                double labelX = screenX + (bodyX + 25 - vw / 2.0) * scale;
+                double toggleX = screenX + (bodyX + moduleW - 17 - vw / 2.0) * scale;
+                boolean fpsEnabled = fps.isEnabled();
+                boolean targetEnabled = target.isEnabled();
+                gui.mouseClicked(labelX, rowY, 0);
+                if (fps.isEnabled() != fpsEnabled) throw new AssertionError("Module label toggled FPS instead of selecting it");
+                gui.mouseClicked(toggleX, rowY, 0);
+                if (fps.isEnabled() == fpsEnabled || target.isEnabled() != targetEnabled) {
+                    throw new AssertionError("Filtered module switch did not toggle only FPS");
+                }
+                gui.mouseClicked(toggleX, rowY, 0);
+                if (fps.isEnabled() != fpsEnabled) throw new AssertionError("Module switch did not restore FPS");
+            });
 
             context.runOnClient(client -> {
                 io.github.qan4ur.vetmos.modules.client.InterfaceModule ui = ModuleManager.get(io.github.qan4ur.vetmos.modules.client.InterfaceModule.class);
@@ -168,6 +199,16 @@ public class VetmosSmokeTest implements FabricClientGameTest {
                 return n;
             });
             if (disabled > 0) throw new AssertionError(disabled + " module(s) crashed and were disabled, see log");
+        }
+    }
+
+    private static Number guiField(ClickGuiScreen gui, String name) {
+        try {
+            var field = ClickGuiScreen.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return (Number) field.get(gui);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot read ClickGUI layout", e);
         }
     }
 

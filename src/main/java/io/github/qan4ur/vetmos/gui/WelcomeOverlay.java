@@ -4,7 +4,6 @@ import io.github.qan4ur.vetmos.config.ConfigManager;
 import io.github.qan4ur.vetmos.module.ModuleManager;
 import io.github.qan4ur.vetmos.modules.client.InterfaceModule;
 import io.github.qan4ur.vetmos.util.Lang;
-import io.github.qan4ur.vetmos.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
@@ -22,7 +21,7 @@ public class WelcomeOverlay {
         new Step("☾", () -> Lang.ui("welcome1-title", "Добро пожаловать в Vetmos"),
             () -> Lang.ui("welcome1-body", "Меню открывается клавишей «правый Ctrl» (её можно сменить в настройках управления Minecraft). Язык интерфейса можно выбрать прямо здесь, справа вверху.")),
         new Step("⚔", () -> Lang.ui("welcome2-title", "Модули"),
-            () -> Lang.ui("welcome2-body", "ЛКМ по модулю включает и выключает его. ПКМ или значок ⚙ открывает окно настроек: вкладки слева, описание под каждой настройкой, ↺ сбрасывает значение, справа предпросмотр.")),
+            () -> Lang.ui("welcome2-body", "\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044e \u0441\u0432\u0435\u0440\u0445\u0443. \u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u043d\u0430 \u0438\u043c\u044f \u043c\u043e\u0434\u0443\u043b\u044f, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c \u0435\u0433\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438. \u041f\u0435\u0440\u0435\u043a\u043b\u044e\u0447\u0430\u0442\u0435\u043b\u044c \u0432 \u0441\u0442\u0440\u043e\u043a\u0435 \u0432\u043a\u043b\u044e\u0447\u0430\u0435\u0442 \u0438 \u0432\u044b\u043a\u043b\u044e\u0447\u0430\u0435\u0442 \u043c\u043e\u0434\u0443\u043b\u044c.")),
         new Step("▣", () -> Lang.ui("welcome3-title", "Редактор HUD"),
             () -> Lang.ui("welcome3-body", "Кнопка «Редактор HUD» вверху: перетаскивайте элементы мышью, колёсиком меняйте размер, ПКМ открывает настройки элемента.")),
         new Step("◐", () -> Lang.ui("welcome4-title", "Стиль и профили"),
@@ -116,7 +115,7 @@ public class WelcomeOverlay {
         int tx = x + 44;
         for (int i = 0; i < title.length(); i++) {
             String ch = String.valueOf(title.charAt(i));
-            int c = Theme.accentAt((float) i / Math.max(1, title.length()));
+            int c = Palette.accentAt((float) i / Math.max(1, title.length()));
             Paint.text(ctx, Text.literal(ch).formatted(Formatting.BOLD), tx, cy - 4, Anim.mix(Palette.TEXT, c | 0xFF000000, 0.5f));
             tx += Paint.width(Text.literal(ch).formatted(Formatting.BOLD));
         }

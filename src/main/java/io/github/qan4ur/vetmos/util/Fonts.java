@@ -46,7 +46,7 @@ public final class Fonts {
     /** Applies the UI font to an existing text, keeping its other styling (colour etc.). */
     public static MutableText apply(Text t, boolean bold) {
         if (!enabled()) return t.copy();
-        Identifier font = bold ? UI_BOLD : UI;
+        Identifier font = bold || UI_BOLD.equals(t.getStyle().getFont()) ? UI_BOLD : UI;
         return t.copy().styled(s -> s.withFont(font));
     }
 }

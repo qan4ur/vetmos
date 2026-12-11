@@ -7,11 +7,14 @@ import io.github.qan4ur.vetmos.util.Theme;
  * {@code Theme.accent()} every frame, so changing the accent in the "Интерфейс" module recolors the GUI at once.
  */
 public final class Palette {
+    // Scoped to ClickGUI rendering; game effects still read Theme directly.
+    static boolean oled;
+
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_IDLE = 0xFFD2D2D2;
     public static final int TEXT_SECONDARY = 0xFFBDBDBD;
-    public static final int TEXT_MUTED = 0xFF9B9DA5;
-    public static final int TEXT_FAINT = 0xFF858891;
+    public static final int TEXT_MUTED = 0xFF9D9D9D;
+    public static final int TEXT_FAINT = 0xFF858585;
 
     public static final int PANEL_TOP = 0xF01B1C22;
     public static final int PANEL_BOTTOM = 0xF0131419;
@@ -33,7 +36,11 @@ public final class Palette {
 
     /** The user's accent color (opaque), read live from the theme every call. */
     public static int accent() {
-        return Theme.accent() | 0xFF000000;
+        return oled ? 0xFFD5D5D5 : Theme.accent() | 0xFF000000;
+    }
+
+    static int accentAt(float position) {
+        return oled ? accent() : Theme.accentAt(position) | 0xFF000000;
     }
 
     public static int accentA(int alpha) {
