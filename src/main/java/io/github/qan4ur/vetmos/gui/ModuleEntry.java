@@ -63,29 +63,30 @@ public class ModuleEntry {
         on = Anim.approach(on, module.isEnabled() ? 1 : 0, 12);
         focusPulse = Anim.approach(focusPulse, 0, 1.2f);
 
-        // inventory-slot-like cell (1px gap between rows); enabled = accent-tinted cell + 2px accent line on the left
-        Paint.slot(ctx, x, y, w, ROW_H - 1, hover, on * 0.55f);
+        int rowColor = Anim.mix(0x08101014, 0x24FFFFFF, hover);
+        rowColor = Anim.mix(rowColor, Palette.accentA(46), on);
+        Paint.round(ctx, x + 1, y, w - 2, ROW_H - 1, 3, rowColor);
         if (focusPulse > 0.01f) {
             float p = focusPulse * (0.6f + 0.4f * (float) Math.sin(System.currentTimeMillis() / 90.0));
-            Paint.outline(ctx, x, y, w, ROW_H - 1, 1, Anim.withAlpha(0xFFFFFFFF, Math.round(220 * p)));
+            Paint.outline(ctx, x + 1, y, w - 2, ROW_H - 1, 3, Anim.withAlpha(0xFFFFFFFF, Math.round(220 * p)));
         }
         int barH = Math.round((ROW_H - 3) * Anim.easeOutCubic(on));
         if (barH > 0) {
             int by = y + (ROW_H - 1 - barH) / 2;
             int c = Theme.accentAt(Math.floorMod(y + x, 400) / 400f) | 0xFF000000;
-            Paint.rect(ctx, x + 1, by, 2, barH, c);
+            Paint.round(ctx, x + 2, by, 2, barH, 1, c);
         }
 
         int titleColor = Anim.mix(Anim.mix(0xFFB4B4B4, 0xFFECECEC, hover), Palette.TEXT, on);
         int tx = x + PAD_X + Math.round(on * 2);
-        Paint.text(ctx, Paint.trim(module.displayTitle(), w - PAD_X - GEAR_W - 4), tx, y + 3, titleColor);
+        Paint.text(ctx, Paint.trim(module.displayTitle(), x + w - GEAR_W - 4 - tx), tx, y + 3, titleColor);
 
         // gear button: faint until the row is hovered, turns a little when hovered itself
         var m = ctx.getMatrices();
         m.pushMatrix();
         m.translate(x + w - GEAR_W / 2f - 1, y + (ROW_H - 1) / 2f);
         m.rotate((float) (gearHover * Math.PI / 3));
-        int gc = Anim.mix(Anim.mix(0x605E5E5E, 0xFFBDBDBD, hover), Palette.accent(), gearHover);
+        int gc = Anim.mix(Anim.mix(Palette.TEXT_FAINT, Palette.TEXT_SECONDARY, hover), Palette.accent(), gearHover);
         Paint.text(ctx, "⚙", -Paint.width("⚙") / 2, -4, gc);
         m.popMatrix();
 
