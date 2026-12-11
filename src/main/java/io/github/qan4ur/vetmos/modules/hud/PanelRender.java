@@ -1,5 +1,6 @@
 package io.github.qan4ur.vetmos.modules.hud;
 
+import io.github.qan4ur.vetmos.gui.Paint;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
@@ -102,6 +103,10 @@ public final class PanelRender {
     /** Filled rounded rectangle built from non-overlapping rows (safe with translucent colors). */
     public static void roundedRect(DrawContext ctx, int x1, int y1, int x2, int y2, int r, int color) {
         if (x2 <= x1 || y2 <= y1 || invisible(color)) return;
+        if (Paint.isSmoothGui()) {
+            Paint.round(ctx, x1, y1, x2 - x1, y2 - y1, r, color);
+            return;
+        }
         r = clampRadius(r, x2 - x1, y2 - y1);
         if (r == 0) {
             ctx.fill(x1, y1, x2, y2, color);
@@ -202,6 +207,7 @@ public final class PanelRender {
     /** Draws text unless it is (nearly) fully transparent; vanilla treats a tiny alpha as opaque in some paths. */
     public static void text(DrawContext ctx, String s, int x, int y, int color, boolean shadow) {
         if (((color >>> 24) & 0xFF) < 8) return;
-        ctx.drawText(MinecraftClient.getInstance().textRenderer, s, x, y, color, shadow);
+        if (Paint.isSmoothGui()) Paint.text(ctx, s, x, y, color);
+        else ctx.drawText(MinecraftClient.getInstance().textRenderer, s, x, y, color, shadow);
     }
 }

@@ -2,14 +2,13 @@ package io.github.qan4ur.vetmos.gui;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
 
 import java.util.List;
 
 /** A setting widget with its description always visible underneath as small grey text. */
 public class DescribedWidget extends Widget {
-    private static final float SCALE = 0.75f;
-    private static final int LINE_H = 7;
+    private static final float SCALE = 0.9f;
+    private static final int LINE_H = 9;
 
     final SettingWidget<?> inner;
     boolean compact;

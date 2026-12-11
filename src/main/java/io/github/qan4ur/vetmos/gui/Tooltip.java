@@ -54,7 +54,7 @@ public final class Tooltip {
         String shownTitle = title == null ? null : Paint.trim(title, contentWidth);
         List<OrderedText> lines = Paint.wrap(text, contentWidth);
         int w = 0;
-        for (OrderedText l : lines) w = Math.max(w, Paint.font().getWidth(l));
+        for (OrderedText l : lines) w = Math.max(w, Paint.width(l));
         if (shownTitle != null) w = Math.max(w, Paint.width(shownTitle));
         int lineH = 10;
         int h = lines.size() * lineH + (shownTitle != null ? 13 : 0) - 1;

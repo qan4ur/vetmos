@@ -234,6 +234,7 @@ public class ClickGuiScreen extends Screen {
         boolean oldStyle = Palette.oled;
         Palette.oled = true;
         try {
+            GuiRaster.beginFrame();
             layout();
 
             int mx = (int) Math.round(tx(mouseX)), my = (int) Math.round(ty(mouseY));

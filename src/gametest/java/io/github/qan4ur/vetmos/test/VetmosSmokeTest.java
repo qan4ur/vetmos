@@ -180,6 +180,26 @@ public class VetmosSmokeTest implements FabricClientGameTest {
                 if (fps.isEnabled() != fpsEnabled) throw new AssertionError("Module switch did not restore FPS");
             });
 
+            var originalView = context.computeOnClient(client -> {
+                var window = client.getWindow();
+                var view = new TestView(window.getWidth(), window.getHeight(), client.options.hudHidden);
+                var ui = ModuleManager.get(io.github.qan4ur.vetmos.modules.client.InterfaceModule.class);
+                ui.language.set(io.github.qan4ur.vetmos.modules.client.InterfaceModule.Language.RU);
+                window.setWindowedSize(1280, 720);
+                client.options.hudHidden = true;
+                return view;
+            });
+            try {
+                context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.TargetHud.class)));
+                context.waitTicks(30);
+                context.takeScreenshot("vetmos-6b-oled-large");
+            } finally {
+                context.runOnClient(client -> {
+                    client.options.hudHidden = originalView.hudHidden();
+                    client.getWindow().setWindowedSize(originalView.width(), originalView.height());
+                });
+            }
+
             context.runOnClient(client -> {
                 io.github.qan4ur.vetmos.modules.client.InterfaceModule ui = ModuleManager.get(io.github.qan4ur.vetmos.modules.client.InterfaceModule.class);
                 ui.language.set(io.github.qan4ur.vetmos.modules.client.InterfaceModule.Language.RU);
@@ -201,6 +221,8 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             if (disabled > 0) throw new AssertionError(disabled + " module(s) crashed and were disabled, see log");
         }
     }
+
+    private record TestView(int width, int height, boolean hudHidden) {}
 
     private static Number guiField(ClickGuiScreen gui, String name) {
         try {

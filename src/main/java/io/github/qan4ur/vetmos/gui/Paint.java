@@ -33,6 +33,10 @@ public final class Paint {
 
     private Paint() {}
 
+    public static boolean isSmoothGui() {
+        return Palette.oled;
+    }
+
     public static TextRenderer font() {
         return MinecraftClient.getInstance().textRenderer;
     }
@@ -98,6 +102,10 @@ public final class Paint {
                                  boolean top, boolean bottom) {
         if (w <= 0 || h <= 0) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        if (isSmoothGui() && r > 0 && top && bottom) {
+            GuiRaster.rounded(ctx, x, y, w, h, r, topColor, bottomColor, false);
+            return;
+        }
         int[] in = insets(r);
         int rt = top ? r : 0, rb = bottom ? r : 0;
         if (rt + rb > h) {
@@ -134,6 +142,10 @@ public final class Paint {
             rect(ctx, x, y + h - 1, w, 1, color);
             rect(ctx, x, y + 1, 1, h - 2, color);
             rect(ctx, x + w - 1, y + 1, 1, h - 2, color);
+            return;
+        }
+        if (isSmoothGui()) {
+            GuiRaster.rounded(ctx, x, y, w, h, r, color, color, true);
             return;
         }
         int[] in = insets(r);
@@ -267,10 +279,7 @@ public final class Paint {
         if (Palette.oled && on > 0.85f && knobSize >= 5) {
             int cx = knobX + knobSize / 2;
             int cy = y + h / 2;
-            rect(ctx, cx - 2, cy, 1, 1, 0xFF292929);
-            rect(ctx, cx - 1, cy + 1, 1, 1, 0xFF292929);
-            rect(ctx, cx, cy, 1, 1, 0xFF292929);
-            rect(ctx, cx + 1, cy - 1, 1, 1, 0xFF292929);
+            textScaled(ctx, "\u2713", cx - 2.1f, cy - 2.9f, 0.49f, 0xFF292929);
         }
     }
 
@@ -354,14 +363,16 @@ public final class Paint {
     public static void text(DrawContext ctx, Text s, int x, int y, int color) {
         int c = a(color);
         if ((c >>> 24) < 4) return;
-        ctx.drawText(font(), styled(s), x, y + TEXT_DY, c, shadow());
+        if (isSmoothGui()) GuiRaster.text(ctx, s.getString(), GuiRaster.bold(s.getStyle()), x, y + TEXT_DY, c);
+        else ctx.drawText(font(), styled(s), x, y + TEXT_DY, c, shadow());
     }
 
     /** A wrapped line (already styled by {@link #wrap}). */
     public static void line(DrawContext ctx, OrderedText line, int x, int y, int color) {
         int c = a(color);
         if ((c >>> 24) < 4) return;
-        ctx.drawText(font(), line, x, y + TEXT_DY, c, shadow());
+        if (isSmoothGui()) GuiRaster.line(ctx, line, x, y + TEXT_DY, c);
+        else ctx.drawText(font(), line, x, y + TEXT_DY, c, shadow());
     }
 
     /** A wrapped line scaled around its top-left corner. */
@@ -376,7 +387,8 @@ public final class Paint {
 
     /** Wraps a string in the UI font. */
     public static List<OrderedText> wrap(String s, int width) {
-        return font().wrapLines(styled(s == null ? "" : s), Math.max(1, width));
+        String text = s == null ? "" : s;
+        return isSmoothGui() ? GuiRaster.wrap(text, width) : font().wrapLines(styled(text), Math.max(1, width));
     }
 
     public static void textNoShadow(DrawContext ctx, String s, int x, int y, int color) {
@@ -385,17 +397,17 @@ public final class Paint {
 
     public static void textCentered(DrawContext ctx, String s, int cx, int y, int color) {
         Text t = styled(s);
-        text(ctx, t, cx - font().getWidth(t) / 2, y, color);
+        text(ctx, t, cx - width(t) / 2, y, color);
     }
 
     public static void textCentered(DrawContext ctx, Text s, int cx, int y, int color) {
         Text t = styled(s);
-        text(ctx, t, cx - font().getWidth(t) / 2, y, color);
+        text(ctx, t, cx - width(t) / 2, y, color);
     }
 
     public static void textRight(DrawContext ctx, String s, int right, int y, int color) {
         Text t = styled(s);
-        text(ctx, t, right - font().getWidth(t), y, color);
+        text(ctx, t, right - width(t), y, color);
     }
 
     /** Text scaled around its top-left corner. */
@@ -414,25 +426,34 @@ public final class Paint {
 
     /** Width in the UI font. */
     public static int width(String s) {
-        return font().getWidth(styled(s));
+        return isSmoothGui() ? GuiRaster.width(s, false) : font().getWidth(styled(s));
     }
 
     public static int widthBold(String s) {
-        return font().getWidth(styledBold(s));
+        return isSmoothGui() ? GuiRaster.width(s, true) : font().getWidth(styledBold(s));
     }
 
     public static int width(Text t) {
-        return font().getWidth(styled(t));
+        return isSmoothGui() ? GuiRaster.width(t.getString(), GuiRaster.bold(t.getStyle())) : font().getWidth(styled(t));
+    }
+
+    public static int width(OrderedText line) {
+        return isSmoothGui() ? GuiRaster.width(line) : font().getWidth(line);
     }
 
     /** Trims the text (measured in the UI font) to the width, adding an ellipsis when cut. */
     public static String trim(String s, int maxWidth) {
+        if (isSmoothGui()) return GuiRaster.trim(s, maxWidth, false);
         if (width(s) <= maxWidth) return s;
         StringVisitable cut = font().trimToWidth(styled(s), Math.max(0, maxWidth - width("…")));
         return cut.getString() + "…";
     }
 
     public static Text trim(Text t, int maxWidth) {
+        if (isSmoothGui()) {
+            String cut = GuiRaster.trim(t.getString(), maxWidth, GuiRaster.bold(t.getStyle()));
+            return Text.literal(cut).setStyle(t.getStyle());
+        }
         Text st = styled(t);
         if (font().getWidth(st) <= maxWidth) return st;
         String cut = font().trimToWidth(st, Math.max(0, maxWidth - width("…"))).getString();

@@ -112,7 +112,7 @@ Vetmos — клиентский мод с настраиваемым PvP-виз�
 
 1. Установите [Fabric Loader](https://fabricmc.net/use/) для Minecraft **1.21.7**.
 2. Положите [Fabric API](https://modrinth.com/mod/fabric-api) для 1.21.7 в папку `mods`.
-3. Скачайте `vetmos-1.4.0+1.21.7.jar` со страницы [Releases](https://github.com/qan4ur/vetmos/releases) и положите в `mods`.
+3. Скачайте `vetmos-1.4.1+1.21.7.jar` со страницы [Releases](https://github.com/qan4ur/vetmos/releases) и положите в `mods`.
 
 
 ## Сборка из исходников
