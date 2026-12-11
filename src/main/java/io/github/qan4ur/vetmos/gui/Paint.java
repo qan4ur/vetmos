@@ -242,15 +242,15 @@ public final class Paint {
         textCentered(ctx, t, x + w / 2, y + (h - 2 - 8) / 2, enabled ? Anim.mix(0xFFE6E6E6, 0xFFFFFFFF, hover) : 0xFF7A7A7A);
     }
 
-    /** Flat minimal switch: dark track with a thin outline, square knob; the track fills with the accent when on. */
+    /** Rounded switch with an accent track in the on state. */
     public static void toggle(DrawContext ctx, int x, int y, int w, int h, float on, float hover) {
-        int track = Anim.mix(0xD0141416, Theme.accentAt(0.3f) | 0xFF000000, on);
-        roundRaw(ctx, x, y, w, h, 1, track, track, true, true);
-        outlineRaw(ctx, x, y, w, h, 1, Anim.mix(0x70FFFFFF, 0xC0FFFFFF, hover));
-        int k = h - 2;
-        int kx = Math.round(x + 1 + on * (w - 2 - k));
-        int knob = Anim.mix(Anim.mix(0xFFBDBDBD, 0xFFE6E6E6, hover), Palette.onAccent(), on);
-        roundRaw(ctx, kx, y + 1, k, k, 1, knob, knob, true, true);
+        int track = Anim.mix(0xFF252730, Palette.accent(), on);
+        round(ctx, x, y, w, h, h / 2, track);
+        outline(ctx, x, y, w, h, h / 2, Anim.mix(0x38FFFFFF, 0x70FFFFFF, hover));
+        int knobSize = h - 4;
+        int knobX = Math.round(x + 2 + on * (w - h));
+        int knob = Anim.mix(Anim.mix(Palette.TEXT_SECONDARY, Palette.TEXT, hover), Palette.onAccent(), on);
+        round(ctx, knobX, y + 2, knobSize, knobSize, knobSize / 2, knob);
     }
 
     /** Flat slider bar with a bottom line, a filled part and a solid rectangular handle. t / hover 0..1. */
