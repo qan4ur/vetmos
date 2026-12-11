@@ -166,12 +166,16 @@ public class HudEditorScreen extends Screen {
     private void renderHint(DrawContext ctx) {
         String hint = Lang.ui("hud-hint", "ЛКМ — двигать, колёсико — размер, ПКМ — настройки, Esc — выход");
         String sub = Lang.ui("hud-hint-shift", "Shift — без привязки к краям");
-        int w = Paint.width(hint) + 16;
+        int maxTextWidth = Math.max(1, width - 24);
+        int hintWidth = Paint.width(hint);
+        int subWidth = Paint.width(sub);
+        float hintScale = Math.min(1f, (float) maxTextWidth / Math.max(1, hintWidth));
+        float subScale = Math.min(0.85f, (float) maxTextWidth / Math.max(1, subWidth));
+        int w = (int) Math.ceil(Math.max(hintWidth * hintScale, subWidth * subScale)) + 16;
         int x = (width - w) / 2, y = 5;
         Paint.panel(ctx, x, y, w, 24, Paint.HUD_EDITOR_BG);
-        Paint.textCentered(ctx, hint, width / 2, y + 4, Palette.TEXT);
-        float sc = 0.75f;
-        Paint.textScaled(ctx, sub, width / 2f - Paint.width(sub) * sc / 2, y + 14, sc, Palette.TEXT_MUTED);
+        Paint.textScaled(ctx, hint, (width - hintWidth * hintScale) / 2, y + 4, hintScale, Palette.TEXT);
+        Paint.textScaled(ctx, sub, (width - subWidth * subScale) / 2, y + 14, subScale, Palette.TEXT_MUTED);
     }
 
     // ---------------------------------------------------------------- sidebar
