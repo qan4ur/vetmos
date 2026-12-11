@@ -50,19 +50,21 @@ public final class Tooltip {
         if (hoverTime < DELAY) return;
         fade = Anim.approach(fade, 1, 14);
 
-        List<OrderedText> lines = Paint.wrap(text, MAX_WIDTH);
+        int contentWidth = Math.max(1, Math.min(MAX_WIDTH, screenW - 20));
+        String shownTitle = title == null ? null : Paint.trim(title, contentWidth);
+        List<OrderedText> lines = Paint.wrap(text, contentWidth);
         int w = 0;
         for (OrderedText l : lines) w = Math.max(w, Paint.font().getWidth(l));
-        if (title != null) w = Math.max(w, Paint.width(title));
+        if (shownTitle != null) w = Math.max(w, Paint.width(shownTitle));
         int lineH = 10;
-        int h = lines.size() * lineH + (title != null ? 13 : 0) - 1;
+        int h = lines.size() * lineH + (shownTitle != null ? 13 : 0) - 1;
         int bw = w + 12, bh = h + 10;
 
         int x = mx + 10, y = my + 12;
         if (x + bw > screenW - 4) x = mx - bw - 6;
         if (y + bh > screenH - 4) y = my - bh - 6;
-        x = Math.max(4, x);
-        y = Math.max(4, y);
+        x = Math.max(4, Math.min(x, screenW - bw - 4));
+        y = Math.max(4, Math.min(y, screenH - bh - 4));
 
         float old = Paint.alpha;
         Paint.alpha = old * fade;
@@ -73,8 +75,8 @@ public final class Tooltip {
         Paint.tooltipBox(ctx, x, y, bw, bh);
 
         int ty = y + 5;
-        if (title != null) {
-            Paint.text(ctx, title, x + 6, ty, Anim.mix(0xFFFFFFFF, Palette.accent(), 0.5f));
+        if (shownTitle != null) {
+            Paint.text(ctx, shownTitle, x + 6, ty, Anim.mix(0xFFFFFFFF, Palette.accent(), 0.5f));
             ty += 13;
         }
         for (OrderedText l : lines) {
