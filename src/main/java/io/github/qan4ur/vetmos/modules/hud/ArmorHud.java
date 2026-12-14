@@ -174,7 +174,7 @@ public class ArmorHud extends Module implements HudModule {
         showBar = display.get() != Display.PERCENT;
 
         if (horizontal) {
-            cellW = SLOT + 2;
+            cellW = showText ? Math.max(SLOT, tr.getWidth("100%")) + 2 : SLOT + 2;
             cellH = SLOT + (showText ? 10 : 0) + (showBar ? 3 : 0);
         } else {
             cellW = SLOT + 4 + (showText ? tr.getWidth("100%") + 2 : 0) + (showBar && !showText ? 24 : 0);
@@ -225,7 +225,7 @@ public class ArmorHud extends Module implements HudModule {
 
         for (int i = 0; i < count; i++) {
             ItemStack stack = stacks.get(i);
-            int cx = PAD + (horizontal ? i * cellW : 0);
+            int cx = PAD + (horizontal ? i * cellW + (cellW - SLOT - 2) / 2 : 0);
             int cy = PAD + (horizontal ? 0 : i * cellH);
 
             boolean damageable = !stack.isEmpty() && stack.isDamageable() && stack.getMaxDamage() > 0;
@@ -263,7 +263,7 @@ public class ArmorHud extends Module implements HudModule {
             if (horizontal) {
                 int ty = cy + SLOT + 1;
                 if (showText) {
-                    ctx.drawText(tr, text, cx + (SLOT - tr.getWidth(text)) / 2 + 1, ty, color, shadow.get());
+                    ctx.drawText(tr, text, cx + (SLOT - tr.getWidth(text)) / 2, ty, color, shadow.get());
                     ty += 10;
                 }
                 if (showBar) drawBar(ctx, cx + 1, ty, SLOT - 2, pct, color, ease);
