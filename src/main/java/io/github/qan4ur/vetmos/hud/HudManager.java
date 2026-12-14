@@ -73,6 +73,11 @@ public final class HudManager {
 
         for (Module module : ModuleManager.all()) {
             if (!(module instanceof HudModule hud) || !module.isEnabled()) continue;
+            if (io.github.qan4ur.vetmos.modules.client.StreamerMode.active()
+                && switch (module.name) {
+                    case "coords-hud", "scoreboard-hud", "marker-hud", "keybind-hud" -> true;
+                    default -> false;
+                }) continue;
             if (!editorOpen && !hud.shouldRenderHud()) continue;
             renderOne(context, module, hud, tickDelta);
         }

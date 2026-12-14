@@ -12,7 +12,7 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.random.Random;
 
 /** Spawns client-only particles on the entity you hit. Nothing is sent to the server. */
-public class HitParticles extends Module {
+public class HitParticles extends HitFeedback {
     private static final String GENERAL = "Основное";
     private static final String CRITS = "Криты";
     private static final String COLORS = "Цвета";
@@ -31,7 +31,7 @@ public class HitParticles extends Module {
     private final DoubleSetting speed = decimal(GENERAL, "speed", "Скорость", "Начальная скорость частиц.", 0.15, 0, 2);
 
     private final DoubleSetting size = decimal(GENERAL, "size", "Размер", "Размер частиц пыли.", 1.0, 0.1, 4)
-        .visibleWhen(() -> kind.get() == Kind.DUST || (this.crits.get() && this.critKind.get() == Kind.DUST));
+        .visibleWhen(() -> kind.get().custom() || kind.get() == Kind.DUST || (this.crits.get() && (this.critKind.get().custom() || this.critKind.get() == Kind.DUST)));
 
     // Crits
 
@@ -60,12 +60,20 @@ public class HitParticles extends Module {
         if (mc.player == null || mc.world == null) return;
         if (!(entity instanceof LivingEntity target) || !target.isAlive()) return;
 
-        boolean crit = isCrit();
+        attack(target, isCrit());
+    }
+
+    @Override protected void feedback(LivingEntity target, boolean crit) {
         if (crit && !crits.get()) return;
         if (!crit && !normalHits.get()) return;
 
         Kind k = crit ? critKind.get() : kind.get();
         int count = crit ? critAmount.get() : amount.get();
+        if (k.custom()) {
+            if (bursts.size() >= 8) bursts.removeFirst();
+            bursts.add(new Burst(target, k, Math.min(64, count), (crit ? critColor : color).get(), mc.player.age));
+            return;
+        }
         ParticleEffect effect = k.effect((crit ? critColor : color).get() & 0xFFFFFF, size.getFloat());
 
         double sp = spread.get();
@@ -106,12 +114,19 @@ public class HitParticles extends Module {
         int count = critical ? critAmount.get() : amount.get();
         Kind particle = critical ? critKind.get() : kind.get();
         int rgb = switch (particle) {
-            case DUST -> (critical ? critColor : color).get();
+            case SHARDS, BUBBLES, STARS, WAVE, DUST -> (critical ? critColor : color).get();
             case CRIT -> 0xCFA477;
             case ENCHANTED_HIT, SOUL_FIRE -> 0x60DCED;
             case HEART -> 0xFF5555;
             case FLAME -> 0xFFAC49;
         };
+        if (particle.custom()) {
+            ctx.enableScissor(x, y, x + width, y + height);
+            try {
+                sprites(ctx, particle, x + width / 2, y + height / 2, Math.min(count, 64), rgb, (.32 + .23 * Math.sin(time * 3.2)), 1.28);
+            } finally { ctx.disableScissor(); }
+            return;
+        }
         double phase = time % 1.0;
         int radius = particle == Kind.DUST ? Math.max(2, Math.round(size.getFloat() * 2)) : 3;
         for (int i = 0; i < count; i++) {
@@ -127,6 +142,7 @@ public class HitParticles extends Module {
     }
 
     public enum Kind {
+        SHARDS("Осколки"), STARS("Звёзды"), WAVE("Волна"), BUBBLES("Пузыри"),
         DUST("Пыль"),
         CRIT("Крит"),
         ENCHANTED_HIT("Зачарованный удар"),
@@ -140,9 +156,11 @@ public class HitParticles extends Module {
             this.title = title;
         }
 
+        boolean custom() { return this == SHARDS || this == STARS || this == WAVE || this == BUBBLES; }
+
         ParticleEffect effect(int rgb, float scale) {
             return switch (this) {
-                case DUST -> new DustParticleEffect(rgb, scale);
+                case SHARDS, BUBBLES, STARS, WAVE, DUST -> new DustParticleEffect(rgb, scale);
                 case CRIT -> ParticleTypes.CRIT;
                 case ENCHANTED_HIT -> ParticleTypes.ENCHANTED_HIT;
                 case HEART -> ParticleTypes.HEART;
@@ -156,4 +174,66 @@ public class HitParticles extends Module {
             return io.github.qan4ur.vetmos.util.Lang.tr("enum:Kind." + name(), title);
         }
     }
+
+    private record Burst(LivingEntity target, Kind kind, int count, int rgb, int tick) {}
+    private final java.util.ArrayDeque<Burst> bursts = new java.util.ArrayDeque<>();
+
+    @Override public void onInit() {
+        io.github.qan4ur.vetmos.modules.hud.HudRender2.initProjection();
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
+            io.github.qan4ur.vetmos.Vetmos.id("hit-bursts"), (ctx, counter) -> {
+                if (!isEnabled() || bursts.isEmpty() || mc.player == null || mc.options.hudHidden) return;
+                float dt = counter.getTickProgress(true);
+                for (Burst b : bursts) {
+                    LivingEntity target = b.target;
+                    if (target.isRemoved() || target.isInvisibleTo(mc.player) || !mc.player.canSee(target)) continue;
+                    var pos = target.getLerpedPos(dt);
+                    float[] xy = io.github.qan4ur.vetmos.modules.hud.HudRender2.project(pos.x, pos.y + target.getHeight() * .55, pos.z);
+                    if (xy == null) continue;
+                    double t = (mc.player.age + dt - b.tick) / 14.0;
+                    double scale = Math.clamp(3.0 / Math.max(.1, mc.player.distanceTo(target)), .3, 1.5);
+                    sprites(ctx, b.kind, (int) xy[0], (int) xy[1], b.count, b.rgb, t, scale);
+                }
+            });
+    }
+
+    @Override public void onTick() {
+        super.onTick();
+        while (!bursts.isEmpty() && (bursts.getFirst().tick + 14 <= mc.player.age || bursts.getFirst().tick > mc.player.age))
+            bursts.removeFirst();
+    }
+
+    @Override public void onLeave() { super.onLeave(); bursts.clear(); }
+    @Override protected void onDisable() { super.onDisable(); bursts.clear(); }
+
+    private void sprites(net.minecraft.client.gui.DrawContext ctx, Kind kind, int cx, int cy, int n, int rgb, double t, double scale) {
+        if (t < 0 || t >= 1) return;
+        int ink = ((int) (255 * (1 - t * t)) << 24) | rgb & 0xffffff;
+        int r = Math.clamp((int) Math.round(2.4 * size.get() * scale), 1, 7);
+        double range = (12 + spread.get() * 14 + (22 + speed.get() * 32) * (1 - Math.pow(1 - t, 3))) * scale;
+        for (int i = 0; i < n; i++) {
+            double a = kind == Kind.WAVE ? i * Math.PI * 2 / n : i * 2.39996;
+            double d = kind == Kind.WAVE ? range : range * (.3 + (i * 47 % 67) / 95.0);
+            int x = cx + (int) (Math.cos(a) * d);
+            int y = cy + (int) ((kind == Kind.WAVE ? .32 : 1) * Math.sin(a) * d + (t * t * 20 - t * 16) * scale);
+            int glow = (ink & 0xffffff) | ((ink >>> 24) / 15 << 24);
+            io.github.qan4ur.vetmos.gui.Paint.circle(ctx, x, y, r + 2, glow);
+            if (kind == Kind.BUBBLES) io.github.qan4ur.vetmos.gui.Paint.ring(ctx, x, y, r, ink);
+            else if (kind == Kind.STARS) {
+                ctx.fill(x - r, y, x + r + 1, y + 1, ink);
+                ctx.fill(x, y - r - 1, x + 1, y + r + 2, ink);
+            } else if (kind == Kind.SHARDS) {
+                var matrix = ctx.getMatrices();
+                matrix.pushMatrix();
+                try {
+                    matrix.translate(x, y);
+                    matrix.rotate((float) a);
+                    int length = i % 3 == 0 ? r + 1 : r;
+                    for (int j = -length; j <= length; j++)
+                        ctx.fill(j, 0, j + 1, 1 + (j + length) / 3, ink);
+                } finally { matrix.popMatrix(); }
+            } else ctx.fill(x - r, y - 1, x + r, y + 1, ink);
+        }
+    }
+
 }

@@ -60,7 +60,7 @@ public class TargetHud extends Module implements HudModule {
 
     private final BoolSetting showHealthText = bool(G_PARTS, "health-number", "Число здоровья", "Показывает здоровье числом.", true);
 
-    private final BoolSetting showAbsorption = bool(G_PARTS, "absorption", "Поглощение", "Показывает поглощение на полоске и в числе.", true);
+    private final BoolSetting showAbsorption = bool(G_PARTS, "show-absorption", "Поглощение", "Показывает поглощение на полоске и в числе.", true);
 
     private final BoolSetting showArmor = bool(G_PARTS, "armor", "Броня", "Показывает надетую броню цели.", true);
 
@@ -81,8 +81,8 @@ public class TargetHud extends Module implements HudModule {
     private final ColorSetting barStartColor = color(G_COLORS, "bar-start", "Полоска: начало", "Левый цвет полоски здоровья.", Theme.DARK_RED);
     private final ColorSetting barEndColor = color(G_COLORS, "bar-end", "Полоска: конец", "Правый цвет полоски здоровья.", Theme.SCARLET);
     private final ColorSetting trailColor = color(G_COLORS, "trail", "След урона", "Цвет следа урона.", ColorSetting.argb(170, 170, 170, 200));
-    private final ColorSetting absorptionColor = color(G_COLORS, "absorption", "Поглощение", "Цвет поглощения на полоске.", ColorSetting.argb(255, 120, 60, 220));
-    private final ColorSetting barBackgroundColor = color(G_COLORS, "bar-background", "Фон полоски", "Пустая часть полоски здоровья.", ColorSetting.argb(40, 10, 14, 220));
+    private final ColorSetting absorptionColor = color(G_COLORS, "absorption", "Поглощение", "Цвет поглощения на полоске.", ColorSetting.argb(168, 168, 168, 220));
+    private final ColorSetting barBackgroundColor = color(G_COLORS, "bar-background", "Фон полоски", "Пустая часть полоски здоровья.", ColorSetting.argb(40, 40, 40, 220));
     private final ColorSetting textColor = color(G_COLORS, "text", "Текст", "Основной цвет текста.", Theme.TEXT);
     private final ColorSetting secondaryTextColor = color(G_COLORS, "secondary-text", "Доп. текст", "Цвет числа здоровья и расстояния.", Theme.TEXT_SECONDARY);
     private final ColorSetting accentColor = color(G_COLORS, "accent", "Акцент", "Рамка головы и вспышка при ударе.", Theme.SCARLET);
@@ -110,6 +110,10 @@ public class TargetHud extends Module implements HudModule {
     private double sinceDamage;
 
     private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    public enum Layout { CLASSIC, COMPACT, FLAT }
+    private final io.github.qan4ur.vetmos.setting.EnumSetting<Layout> style = enumeration(G_MAIN, "style", "Стиль", "Классический, компактный или плоский.", Layout.CLASSIC);
+    private long switchedAt;
 
     public TargetHud() {
         super("target-hud", "Таргет HUD", "Панель со здоровьем и снаряжением игрока, с которым вы сражаетесь.", Category.HUD);
@@ -173,6 +177,7 @@ public class TargetHud extends Module implements HudModule {
     private void snapshot(LivingEntity e) {
         if (e.getId() != shownId || !hasSnapshot) {
             shownId = e.getId();
+            switchedAt = System.nanoTime();
             dispHealth = trailHealth = lastHealth = e.getHealth();
             dispAbsorption = e.getAbsorptionAmount();
             sinceDamage = 10;
@@ -277,7 +282,7 @@ public class TargetHud extends Module implements HudModule {
 
     @Override
     public HudPosition defaultHudPosition() {
-        return new HudPosition(HudPosition.AnchorX.CENTER, HudPosition.AnchorY.CENTER, 0, 60);
+        return new HudPosition(HudPosition.AnchorX.RIGHT, HudPosition.AnchorY.CENTER, -8, -16);
     }
 
     // ---------------------------------------------------------------- layout (local, unscaled units)
@@ -292,8 +297,8 @@ public class TargetHud extends Module implements HudModule {
     private void layout() {
         TextRenderer tr = mc.textRenderer;
         if (tr == null) return;
-        boolean head = showHead.get();
-        boolean bottomRow = showHealthText.get() || showArmor.get();
+        boolean head = showHead.get() && style.get() != Layout.COMPACT;
+        boolean bottomRow = style.get() != Layout.COMPACT && (showHealthText.get() || showArmor.get());
 
         contentX = head ? PAD + HEAD_SIZE + 7 : PAD;
         distText = String.format(Locale.ROOT, "%.1fм", distance);
@@ -301,6 +306,7 @@ public class TargetHud extends Module implements HudModule {
 
         int nameMax = 120;
         shownName = name.isEmpty() && mc.player != null ? mc.player.getName().getString() : name;
+        if (io.github.qan4ur.vetmos.modules.client.StreamerMode.active()) shownName = "Player";
         if (tr.getWidth(shownName) > nameMax) shownName = tr.trimToWidth(shownName, nameMax - tr.getWidth("...")) + "...";
         int nameW = showName.get() ? tr.getWidth(shownName) : 0;
 
@@ -345,13 +351,14 @@ public class TargetHud extends Module implements HudModule {
         TextRenderer tr = mc.textRenderer;
         layout();
 
-        boolean head = showHead.get();
-        boolean bottomRow = showHealthText.get() || showArmor.get();
+        boolean head = showHead.get() && style.get() != Layout.COMPACT;
+        boolean bottomRow = style.get() != Layout.COMPACT && (showHealthText.get() || showArmor.get());
         int w = layoutW, h = layoutH;
 
         // open animation, scaled around the box center
         double eased = PanelRender.easeOutCubic(fade);
-        double animScale = 0.88 + 0.12 * eased;
+        double change = Math.clamp((System.nanoTime() - switchedAt) / 170_000_000.0, 0, 1);
+        double animScale = (0.88 + 0.12 * eased) * (.94 + .06 * PanelRender.easeOutCubic(change));
 
         Matrix3x2fStack m = ctx.getMatrices();
         m.pushMatrix();
@@ -368,7 +375,8 @@ public class TargetHud extends Module implements HudModule {
         int text = PanelRender.withAlpha(textColor.get(), a);
         int text2 = PanelRender.withAlpha(secondaryTextColor.get(), a);
 
-        PanelRender.panel(ctx, 0, 0, w, h, 4, bg, outline, shadow, 4, glow);
+        if (style.get() == Layout.FLAT) ctx.fill(0, 0, w, h, bg);
+        else PanelRender.panel(ctx, 0, 0, w, h, 4, bg, outline, shadow, 4, glow);
 
         double hurt = hurtTime / 10.0;
 

@@ -73,8 +73,9 @@ public final class Lang {
         en("keybind-hud", "Keybinds");
         en("keybind-hud#desc", "Shows assigned module keys.");
         en("marker-hud", "Markers");
-        en("marker-hud#desc", "Distance to your last death and pinned chat coordinates in this dimension.");
-        LangEnMacros.register();  // macros
+        en("marker-hud#desc", "Direction and distance to saved points and last death. Use .mark X Y Z [name].");
+        LangEnMacros.register();
+        LangEnVisuals.register();  // macros
         io.github.qan4ur.vetmos.gui.GuiLang.register(); // fixed GUI strings (ui:...)
     }
 }

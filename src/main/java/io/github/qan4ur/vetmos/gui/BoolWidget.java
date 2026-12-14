@@ -25,7 +25,7 @@ public class BoolWidget extends SettingWidget<BoolSetting> {
         t = Anim.approach(t, setting.get() ? 1 : 0, 16);
         float e = Anim.easeInOutCubic(t);
 
-        int tw = 18, th = 9;
+        int tw = 20, th = 10;
         int tx = right() - tw, ty = y + (ROW - th) / 2;
         Paint.text(ctx, Paint.trim(title(), tx - x - 4), x, y + 3, textColor(hover));
 

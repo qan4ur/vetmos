@@ -80,6 +80,24 @@ public class ArmorHud extends Module implements HudModule {
     private int cellW, cellH, boxW = 1, boxH = 1;
     private float ease;
 
+    private final BoolSetting sound = bool(G, "warn-sound", "Звук тревоги", "Один сигнал при переходе ниже порога.", false);
+    private final java.util.Set<EquipmentSlot> warned = java.util.EnumSet.noneOf(EquipmentSlot.class);
+
+    @Override public void onTick() {
+        if (!sound.get() || warnThreshold.get() == 0) { warned.clear(); return; }
+        boolean play = false;
+        for (EquipmentSlot slot : ARMOR) {
+            ItemStack stack = mc.player.getEquippedStack(slot);
+            if (stack.isDamageable() && stack.getDamage() * 100 >= (100 - warnThreshold.get()) * stack.getMaxDamage())
+                play |= warned.add(slot);
+            else warned.remove(slot);
+        }
+        if (play) mc.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(
+            net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), .65f, .6f));
+    }
+    @Override public void onLeave() { warned.clear(); }
+    @Override protected void onDisable() { warned.clear(); }
+
     public ArmorHud() {
         super("armor-hud", "Броня", "Показывает броню и предметы в руках с прочностью.", Category.HUD);
     }

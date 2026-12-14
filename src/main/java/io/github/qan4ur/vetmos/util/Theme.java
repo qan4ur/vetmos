@@ -73,9 +73,9 @@ public final class Theme {
     }
 
     /** Ready-made accent colours for the palette in the menu. */
-    public static final int[] PRESETS = { 0xFFF0F0F0, 0xFFE5484D, 0xFF8B5CF6, 0xFF38BDF8, 0xFF22C55E, 0xFFF59E0B, 0xFFEC4899, 0xFFD4AF37 };
-    public static final String[] PRESET_NAMES_RU = { "Белый", "Красный", "Фиолетовый", "Голубой", "Зелёный", "Оранжевый", "Розовый", "Золотой" };
-    public static final String[] PRESET_NAMES_EN = { "White", "Red", "Purple", "Blue", "Green", "Orange", "Pink", "Gold" };
+    public static final int[] PRESETS = { 0xffffffff, 0xfff0f0f0, 0xffc8c8c8, 0xffaaaaaa, 0xff888888, 0xff666666, 0xff444444, 0xff222222 };
+    public static final String[] PRESET_NAMES_RU = { "Белый", "Снег", "Серебро", "Пепел", "Серый", "Сталь", "Графит", "Уголь" };
+    public static final String[] PRESET_NAMES_EN = { "White", "Snow", "Silver", "Ash", "Grey", "Steel", "Graphite", "Coal" };
 
     /** Accent at ~55% brightness (for borders, inactive parts). */
     public static int accentDim() {

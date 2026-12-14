@@ -47,6 +47,24 @@ public class ChatTweaks extends Module {
     private final ColorSetting stackColor = color(STACK, "stack-color", "Цвет счётчика", "Цвет счётчика повторов.", Theme.TEXT_MUTED)
         .visibleWhen(stacking::get);
 
+    private final java.util.ArrayDeque<String> history = new java.util.ArrayDeque<>();
+    private String blocked = "";
+
+    public java.util.List<String> history() { return java.util.List.copyOf(history); }
+    public String blocked() { return blocked; }
+    public void filter(String text) { blocked = text.strip().toLowerCase(java.util.Locale.ROOT); }
+
+    public boolean accept(Text message) {
+        String value = message.getString();
+        if (!blocked.isEmpty() && value.toLowerCase(java.util.Locale.ROOT).contains(blocked)) return false;
+        if (history.size() == 250) history.removeLast();
+        history.addFirst(value);
+        return true;
+    }
+
+    @Override protected void onDisable() { onLeave(); }
+    @Override public void onLeave() { history.clear(); blocked = ""; }
+
     public ChatTweaks() {
         super("chat-tweaks", "Чат", "Время перед сообщениями и сложение одинаковых сообщений подряд.", Category.CLIENT);
     }

@@ -41,7 +41,7 @@ public class DescribedWidget extends Widget {
     @Override
     public int height() {
         int n = lines().size();
-        return inner.height() + (n > 0 ? n * LINE_H + 3 : 0) + 4;
+        return inner.height() + (n > 0 ? n * LINE_H + 3 : 0) + 6;
     }
 
     @Override
@@ -62,7 +62,7 @@ public class DescribedWidget extends Widget {
             ty += LINE_H;
         }
         // thin separator between settings
-        Paint.rect(ctx, x, y + height() - 2, w, 1, 0x12FFFFFF);
+        Paint.rect(ctx, x, y + height() - 2, w, 1, 0x0AFFFFFF);
     }
 
     @Override

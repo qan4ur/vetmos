@@ -71,7 +71,7 @@ public class CustomCrosshair extends Module implements HudModule {
     private final IntSetting dotSize = integer(G_MAIN, "dot-size", "Размер точки", "Размер точки в центре.", 1, 1, 8)
         .visibleWhen(() -> !textures.get() && hasDot());
 
-    private final BoolSetting outline = bool(G_MAIN, "outline", "Обводка", "Рисует обводку вокруг прицела.", true)
+    private final BoolSetting outline = bool(G_MAIN, "crosshair-outline", "Обводка", "Рисует обводку вокруг прицела.", true)
         .visibleWhen(() -> !textures.get());
 
     private final IntSetting outlineWidth = integer(G_MAIN, "outline-width", "Ширина обводки", "Ширина обводки в пикселях GUI.", 1, 1, 4)
@@ -108,7 +108,7 @@ public class CustomCrosshair extends Module implements HudModule {
         "Насколько раздвигается прицел при нулевом заряде удара.", 4, 1, 16)
         .visibleWhen(() -> !textures.get() && dynamicSpread.get());
 
-    private final BoolSetting targetColorEnabled = bool(G_DYNAMIC, "target-color", "Цвет на цели",
+    private final BoolSetting targetColorEnabled = bool(G_DYNAMIC, "use-target-color", "Цвет на цели",
         "Меняет цвет прицела, когда вы наводитесь на цель.", true)
         .visibleWhen(() -> !textures.get());
 
@@ -143,7 +143,7 @@ public class CustomCrosshair extends Module implements HudModule {
     private final ColorSetting color = color(G_COLORS, "color", "Цвет", "Цвет прицела.", 0xFFFFFFFF)
         .visibleWhen(() -> !textures.get());
 
-    private final ColorSetting targetColor = color(G_COLORS, "target-color", "Цвет на цели", "Цвет прицела при наведении на цель.", Theme.WARNING)
+    private final ColorSetting targetColor = color(G_COLORS, "target-color", "Цвет на цели", "Цвет прицела при наведении на цель.", Theme.GREY)
         .visibleWhen(() -> !textures.get() && targetColorEnabled.get());
 
     private final ColorSetting outlineColor = color(G_COLORS, "outline-color", "Цвет обводки", "Цвет обводки прицела.", 0xFF000000)

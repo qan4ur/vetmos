@@ -14,6 +14,7 @@ public class HudPosition {
     public AnchorX anchorX;
     public AnchorY anchorY;
     public double x, y;
+    public boolean locked;
 
     public HudPosition(AnchorX anchorX, AnchorY anchorY, double x, double y) {
         this.anchorX = anchorX;
@@ -23,7 +24,9 @@ public class HudPosition {
     }
 
     public HudPosition copy() {
-        return new HudPosition(anchorX, anchorY, x, y);
+        HudPosition pos = new HudPosition(anchorX, anchorY, x, y);
+        pos.locked = locked;
+        return pos;
     }
 
     /** Top-left corner of a box of the given size on a screen of the given size. */
@@ -66,13 +69,16 @@ public class HudPosition {
         o.addProperty("anchorY", anchorY.name());
         o.addProperty("x", x);
         o.addProperty("y", y);
+        if (locked) o.addProperty("locked", true);
         return o;
     }
 
     public static HudPosition fromJson(JsonObject o, HudPosition fallback) {
         try {
-            return new HudPosition(AnchorX.valueOf(o.get("anchorX").getAsString()), AnchorY.valueOf(o.get("anchorY").getAsString()),
+            HudPosition pos = new HudPosition(AnchorX.valueOf(o.get("anchorX").getAsString()), AnchorY.valueOf(o.get("anchorY").getAsString()),
                 o.get("x").getAsDouble(), o.get("y").getAsDouble());
+            pos.locked = o.has("locked") && o.get("locked").getAsBoolean();
+            return pos;
         } catch (RuntimeException e) {
             return fallback.copy();
         }

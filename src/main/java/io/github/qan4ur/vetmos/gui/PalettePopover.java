@@ -47,7 +47,7 @@ public class PalettePopover extends Popover {
     @Override
     protected void renderContent(DrawContext ctx, int mx, int my, Tooltip tip) {
         caption(ctx, Lang.ui("accent", "Акцент"), x + 8, y + 6);
-        int accent = Palette.accent();
+        int accent = Theme.accent();
         for (int i = 0; i < Theme.PRESETS.length; i++) {
             int sx = swatchX(i), sy = y + 16;
             boolean hov = Paint.inside(mx, my, sx - 1, sy - 1, SW + 2, SW + 2);
