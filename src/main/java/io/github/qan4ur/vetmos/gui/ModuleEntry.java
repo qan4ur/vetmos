@@ -10,8 +10,8 @@ import java.util.function.Consumer;
 /** A module row with separate controls for selection and enabling the module. */
 public class ModuleEntry {
     public static final int ROW_H = 22;
-    private static final int SWITCH_W = 20;
-    private static final int SWITCH_H = 10;
+    private static final int SWITCH_W = 21;
+    private static final int SWITCH_H = 11;
 
     public final Module module;
     private final Consumer<Module> openSettings;
@@ -35,6 +35,15 @@ public class ModuleEntry {
             || module.name.replace('-', ' ').toLowerCase(Locale.ROOT).contains(q);
     }
 
+    boolean settingMatches(String query) {
+        String q = query.toLowerCase(Locale.ROOT);
+        for (var s : module.getSettings()) {
+            if (s.isVisible() && (s.name.contains(q) || s.displayTitle().toLowerCase(Locale.ROOT).contains(q)
+                || s.title.toLowerCase(Locale.ROOT).contains(q) || s.displayDescription().toLowerCase(Locale.ROOT).contains(q))) return true;
+        }
+        return false;
+    }
+
     private boolean toggleHit(double mx, double my) {
         return Paint.inside(mx, my, x + w - SWITCH_W - 10, y, SWITCH_W + 10, ROW_H - 2);
     }
@@ -56,7 +65,7 @@ public class ModuleEntry {
         int fill = Anim.mix(selected ? 0x25FFFFFF : 0x00FFFFFF, selected ? 0x37FFFFFF : 0x17FFFFFF, hover);
         Paint.round(ctx, x, y, w, ROW_H - 2, 5, fill);
         if (selected) Paint.round(ctx, x + 2, y + 3, 2, ROW_H - 8, 1, Palette.TEXT_SECONDARY);
-        Paint.text(ctx, Paint.trim(module.displayTitle(), w - SWITCH_W - 24), x + 10, y + 6,
+        Paint.text(ctx, Paint.trim((io.github.qan4ur.vetmos.config.ConfigManager.favorite(module.name) ? "★ " : "") + module.displayTitle(), w - SWITCH_W - 19), x + 10, y + 6,
             selected ? Palette.TEXT : Palette.TEXT_SECONDARY);
         Paint.toggle(ctx, x + w - SWITCH_W - 5, y + (ROW_H - 2 - SWITCH_H) / 2,
             SWITCH_W, SWITCH_H, Anim.easeInOutCubic(on), toggleHover);

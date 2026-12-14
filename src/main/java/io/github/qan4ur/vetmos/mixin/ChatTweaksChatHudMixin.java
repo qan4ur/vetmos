@@ -39,6 +39,14 @@ public abstract class ChatTweaksChatHudMixin {
     @Unique private Text vetmos$chatPendingRaw;
     @Unique private int vetmos$chatPendingCount = 1;
 
+    @Inject(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
+        at = @At("HEAD"), cancellable = true, order = 800)
+    private void vetmos$filter(Text text, net.minecraft.network.message.MessageSignatureData signature,
+                               net.minecraft.client.gui.hud.MessageIndicator indicator, CallbackInfo ci) {
+        ChatTweaks module = ChatTweaks.active();
+        if (module != null && text != null && !module.accept(text)) ci.cancel();
+    }
+
     @ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
         at = @At("HEAD"), argsOnly = true)
     private Text vetmos$chatTweaksDecorate(Text message) {
@@ -72,6 +80,7 @@ public abstract class ChatTweaksChatHudMixin {
 
     @Inject(method = "clear", at = @At("HEAD"))
     private void vetmos$chatTweaksClear(boolean clearHistory, CallbackInfo ci) {
+        if (ChatTweaks.active() != null) ChatTweaks.active().onLeave();
         vetmos$chatLastRaw = null;
         vetmos$chatLastLine = null;
         vetmos$chatLastCount = 1;

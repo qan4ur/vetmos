@@ -41,7 +41,7 @@ public class CrosshairHpIndicator extends Module implements HudModule {
 
     private final BoolSetting absorption = bool(G_MAIN, "absorption", "Поглощение", "Показывает поглощение под здоровьем (только если оно есть).", true);
 
-    private final BoolSetting lowHealth = bool(G_MAIN, "low-health-color", "Цвет при низком HP", "Красит число, когда здоровье на пороге или ниже.", true)
+    private final BoolSetting lowHealth = bool(G_MAIN, "highlight-low-health", "Цвет при низком HP", "Красит число, когда здоровье на пороге или ниже.", true)
         .visibleWhen(() -> mode.get() == DisplayMode.NUMBER);
 
     private final DoubleSetting lowHealthThreshold = decimal(G_MAIN, "low-health-threshold", "Порог низкого HP",

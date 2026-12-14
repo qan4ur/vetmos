@@ -229,12 +229,20 @@ public final class Paint {
 
     /** Quiet, nearly opaque content surface over the glass shell. */
     public static void surface(DrawContext ctx, int x, int y, int w, int h) {
+        if (Palette.oled) {
+            round(ctx, x, y, w, h, 9, Palette.surface);
+            return;
+        }
         round(ctx, x, y, w, h, 7, 0xE5101010);
         outline(ctx, x, y, w, h, 7, 0x26FFFFFF);
     }
 
     /** Slightly lighter inset area inside a modal (tab column, preview box). */
     public static void inset(DrawContext ctx, int x, int y, int w, int h) {
+        if (Palette.oled) {
+            round(ctx, x, y, w, h, 7, 0x0FFFFFFF);
+            return;
+        }
         roundRaw(ctx, x, y, w, h, 1, 0x16FFFFFF, 0x16FFFFFF, true, true);
         outlineRaw(ctx, x, y, w, h, 1, 0x2AFFFFFF);
     }
@@ -253,7 +261,7 @@ public final class Paint {
         if (Palette.oled) {
             int fill = enabled ? Anim.mix(0xFF1A1A1A, 0xFF343434, f) : 0xFF141414;
             round(ctx, x, y, w, h, 4, fill);
-            outline(ctx, x, y, w, h, 4, Anim.mix(0x26FFFFFF, 0x52FFFFFF, f));
+            outline(ctx, x, y, w, h, 4, Anim.mix(0x08FFFFFF, 0x50FFFFFF, f));
             textCentered(ctx, trim(label, w - 6), x + w / 2, y + (h - 8) / 2,
                 enabled ? Palette.TEXT : Palette.TEXT_MUTED);
             return;
@@ -269,18 +277,13 @@ public final class Paint {
 
     /** Rounded switch with an accent track in the on state. */
     public static void toggle(DrawContext ctx, int x, int y, int w, int h, float on, float hover) {
-        int track = Palette.oled ? Anim.mix(0xFF303030, 0xFF777777, on) : Anim.mix(0xFF252730, Palette.accent(), on);
+        int track = Palette.oled ? Anim.mix(0xFF393939, 0xFFF0F0F0, on) : Anim.mix(0xFF252730, Palette.accent(), on);
         round(ctx, x, y, w, h, h / 2, track);
         outline(ctx, x, y, w, h, h / 2, Anim.mix(0x38FFFFFF, 0x70FFFFFF, hover));
         int knobSize = h - 4;
         int knobX = Math.round(x + 2 + on * (w - h));
-        int knob = Anim.mix(Anim.mix(Palette.TEXT_SECONDARY, Palette.TEXT, hover), Palette.oled ? 0xFFE3E3E3 : Palette.onAccent(), on);
+        int knob = Anim.mix(Anim.mix(Palette.TEXT_SECONDARY, Palette.TEXT, hover), Palette.oled ? 0xFF101010 : Palette.onAccent(), on);
         round(ctx, knobX, y + 2, knobSize, knobSize, knobSize / 2, knob);
-        if (Palette.oled && on > 0.85f && knobSize >= 5) {
-            int cx = knobX + knobSize / 2;
-            int cy = y + h / 2;
-            textScaled(ctx, "\u2713", cx - 2.1f, cy - 2.9f, 0.49f, 0xFF292929);
-        }
     }
 
     /** Flat slider bar with a bottom line, a filled part and a solid rectangular handle. t / hover 0..1. */
@@ -289,7 +292,7 @@ public final class Paint {
             int center = y + h / 2;
             int fill = Math.round(Math.max(0, w - 6) * t);
             round(ctx, x, center - 2, w, 4, 2, 0xFF343434);
-            round(ctx, x, center - 2, fill + 3, 4, 2, 0xFFABABAB);
+            round(ctx, x, center - 2, fill + 3, 4, 2, 0xFFE6E6E6);
             round(ctx, x + fill, center - 3, 6, 6, 3, Anim.mix(0xFFD5D5D5, 0xFFEEEEEE, hover));
             return;
         }

@@ -26,6 +26,32 @@ public class ClickGuiScreen extends Screen {
     private final Screen parent;
     private final List<ModuleEntry> entries = new ArrayList<>();
     private List<ModuleEntry> shown = List.of();
+    private int filter;
+    private final java.util.Set<String> folded = new java.util.HashSet<>();
+    private final java.util.List<Section> sections = new ArrayList<>();
+    private final java.util.List<ModuleEntry> clickable = new ArrayList<>();
+    private int totalHeight;
+    private record Section(String label, int y) {}
+
+    private String section(Module m) {
+        if (!search.text().isBlank() || filter != 0) return "";
+        if (ConfigManager.favorite(m.name)) return Lang.isEnglish() ? "Pinned" : "Избранное";
+        boolean en = Lang.isEnglish();
+        return switch (m.name) {
+            case "fps-hud", "ping-hud", "info-bar", "speed-hud", "direction-hud", "clock-hud", "coords-hud", "biome-hud", "marker-hud", "session-hud" ->
+                en ? "Information" : "Информация";
+            case "titles-hud", "boss-bar-hud", "scoreboard-hud", "action-bar-hud" -> en ? "Vanilla HUD" : "Интерфейс игры";
+            case "hit-particles", "hit-color", "hit-sounds", "damage-numbers" -> en ? "Hits" : "Удары";
+            case "view-model", "low-fire", "low-shield", "swing-animations", "no-hurt-cam" -> en ? "First person" : "От первого лица";
+            case "ambient-dust", "landing-ring", "trails", "custom-weather" -> en ? "Atmosphere" : "Атмосфера";
+            default -> switch (m.category) {
+                case HUD -> en ? "Player" : "Игрок";
+                case COMBAT -> en ? "Combat" : "Сражение";
+                case RENDER, WORLD -> en ? "Visuals" : "Визуал";
+                default -> "";
+            };
+        };
+    }
     private Category category = lastCategory;
     private String renderedQuery = "";
     private float moduleScroll;
@@ -46,6 +72,8 @@ public class ClickGuiScreen extends Screen {
     private int barX, barY, barW;
     private float openScale = 1;
     /** UI fit scale: the whole GUI is laid out in virtual coordinates (vw x vh) and drawn scaled by this factor. */
+    private float baseFit = 1;
+    private boolean resizing;
     private float fit = 1;
     private int vw, vh;
 
@@ -60,6 +88,7 @@ public class ClickGuiScreen extends Screen {
     public ClickGuiScreen(Screen parent, Module focus) {
         super(Text.literal("Vetmos"));
         this.parent = parent;
+        search.placeholder = () -> Lang.isEnglish() ? "Modules and settings" : "Модули и настройки";
         search.setText(focus == null ? lastQuery : "");
         buildEntries();
 
@@ -68,7 +97,7 @@ public class ClickGuiScreen extends Screen {
         helpBtn = new BarButton(() -> "?", () -> Lang.ui("help-desc", "Показать краткую справку."), () -> welcome.show());
         langBtn = new BarButton(() -> Lang.isEnglish() ? "EN" : "RU", () -> Lang.ui("lang-desc", "Язык интерфейса: русский / English."), this::toggleLanguage);
         paletteBtn = new BarButton(() -> "", () -> Lang.ui("visual-palette-desc", "\u0410\u043a\u0446\u0435\u043d\u0442 \u0438 \u0433\u0440\u0430\u0434\u0438\u0435\u043d\u0442 \u0438\u0433\u0440\u043e\u0432\u044b\u0445 \u0432\u0438\u0437\u0443\u0430\u043b\u043e\u0432."), () -> togglePopover(palette));
-        profileBtn = new BarButton(() -> "☰ " + ConfigManager.currentProfile() + " ▾", () -> Lang.ui("profiles-desc", "Профили настроек: переключение, создание, удаление, обмен кодом."), () -> togglePopover(profiles));
+        profileBtn = new BarButton(() -> "☰ " + ConfigManager.currentProfile() + " ▾", () -> Lang.ui("profiles-desc", "Профили настроек: переключение, создание, удаление."), () -> togglePopover(profiles));
         paletteBtn.active = palette::isOpen;
         profileBtn.active = profiles::isOpen;
         BarButton closeBtn = new BarButton(() -> "\u00d7", () -> Lang.ui("close-desc", "Esc"), this::close);
@@ -84,7 +113,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (focus == null && search.text().isBlank()) {
-            entries.stream().map(entry -> entry.module).filter(module -> module.category == category)
+            entries.stream().map(entry -> entry.module).filter(this::inFilter)
                 .findFirst().ifPresent(module -> window = newWindow(module, true));
         }
 
@@ -103,7 +132,7 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    /** Rebuild controls after switching profiles or importing a profile. */
+    /** Rebuild controls after switching profiles or changing filters. */
     private void rebuild() {
         buildEntries();
         if (window != null && !window.isClosing()) {
@@ -152,6 +181,12 @@ public class ClickGuiScreen extends Screen {
 
     private SettingsWindow newWindow(Module m, boolean instant) {
         SettingsWindow w = new SettingsWindow(m, instant);
+        w.onGroup = () -> {
+            search.setText("");
+            category = m.category;
+            filter = 0;
+            revealModule = m;
+        };
         w.moveAction = () -> startMove(m);
         return w;
     }
@@ -169,21 +204,24 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void computeFit() {
-        fit = Math.max(0.15f, Math.min(1f, Math.min(width / 620f, height / 295f)));
+        if (resizing) return;
+        baseFit = Math.max(.15f, Math.min(1f, Math.min(width / 690f, height / 340f)));
+        float requested = ModuleManager.get(InterfaceModule.class).guiScale.getFloat() * baseFit;
+        fit = Math.max(.15f, Math.min(requested, Math.min(width / 638f, height / 310f)));
         vw = Math.round(width / fit);
         vh = Math.round(height / fit);
     }
 
     private void layout() {
-        barW = Math.min(640, Math.max(520, (int) (vw * 0.84f)));
-        int shellH = Math.min(328, (int) (vh * 0.8f));
+        barW = Math.min(vw - 8, Math.min(790, Math.max(628, (int) (width / baseFit * .91f))));
+        int shellH = Math.min(vh - 8, Math.min(402, (int) (height / baseFit * .89f)));
         barX = (vw - barW) / 2;
         barY = (vh - shellH) / 2;
         bodyX = barX + 8;
         bodyY = barY + BAR_H + TABS_H + 4;
         bodyW = barW - 16;
         bodyH = shellH - (bodyY - barY) - 8;
-        moduleW = Math.min(160, bodyW * 28 / 100);
+        moduleW = Math.min(187, bodyW * 26 / 100);
     }
 
     @Override
@@ -197,7 +235,8 @@ public class ClickGuiScreen extends Screen {
         if (client != null && client.world == null) {
             ctx.fillGradient(0, 0, width, height, 0xFF0C0C0C, 0xFF161616);
         } else {
-            ctx.fill(0, 0, width, height, Anim.alpha(0x18000000, a));
+            if (ModuleManager.get(InterfaceModule.class).blur.get()) applyBlur(ctx);
+            ctx.fill(0, 0, width, height, Anim.alpha(0x66000000, a));
         }
         ctx.fillGradient(0, height - height / 3, width, height, 0x00000000, Anim.alpha(0x30000000, a));
     }
@@ -235,6 +274,12 @@ public class ClickGuiScreen extends Screen {
         Palette.oled = true;
         try {
             GuiRaster.beginFrame();
+            computeFit();
+            Palette.surface = switch (ModuleManager.get(InterfaceModule.class).style.get()) {
+                case OLED -> 0xFF101010;
+                case GRAPHITE -> 0xFF202020;
+                case SILVER -> 0xFF323232;
+            };
             layout();
 
             int mx = (int) Math.round(tx(mouseX)), my = (int) Math.round(ty(mouseY));
@@ -255,7 +300,7 @@ public class ClickGuiScreen extends Screen {
 
                 int shellH = bodyY + bodyH + 8 - barY;
                 Paint.round(ctx, barX + 1, barY + 2, barW, shellH, 11, 0x36000000);
-                Paint.roundGradient(ctx, barX, barY, barW, shellH, 11, 0xED121212, 0xEE080808);
+                Paint.roundGradient(ctx, barX, barY, barW, shellH, 11, 0xFF090909, 0xFF050505);
                 Paint.outline(ctx, barX, barY, barW, shellH, 11, 0x35FFFFFF);
                 renderTopBar(ctx, baseX, baseY);
                 renderCategories(ctx, baseX, baseY);
@@ -330,27 +375,36 @@ public class ClickGuiScreen extends Screen {
     }
 
     private int tabEdge(int index) {
-        return barX + 8 + (barW - 16) * index / CATEGORIES.length;
+        return barX + 8 + (barW - 16) * index / (CATEGORIES.length + 2);
     }
 
     private void renderCategories(DrawContext ctx, int mx, int my) {
         int y = barY + BAR_H + 4;
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            Category value = CATEGORIES[i];
+        for (int i = 0; i < CATEGORIES.length + 2; i++) {
+            Category value = i < CATEGORIES.length ? CATEGORIES[i] : null;
             int x = tabEdge(i) + 2;
             int w = tabEdge(i + 1) - x - 2;
-            boolean active = value == category && search.text().isBlank();
+            boolean active = (filter == 0 ? value == category : i == CATEGORIES.length + filter - 1) && search.text().isBlank();
             boolean hovered = Paint.inside(mx, my, x, y, w, 18);
             if (active || hovered) Paint.round(ctx, x, y, w, 18, 5, active ? 0x22FFFFFF : 0x12FFFFFF);
             if (active) Paint.round(ctx, x + w / 4, y + 16, w / 2, 2, 1, Palette.TEXT_SECONDARY);
-            String label = value.displayTitle();
-            Paint.textCentered(ctx, Paint.trim(label, w - 8), x + w / 2, y + 4,
+            String label = value != null ? value.displayTitle() : i == CATEGORIES.length
+                ? (Lang.isEnglish() ? "★ Pinned" : "Избранное") : (Lang.isEnglish() ? "Enabled" : "Активные");
+            Paint.textCentered(ctx, Paint.trim(label, w - 3), x + w / 2, y + 4,
                 active || hovered ? Palette.TEXT : Palette.TEXT_SECONDARY);
         }
     }
 
+    private boolean inFilter(Module module) {
+        return switch (filter) {
+            case 1 -> ConfigManager.favorite(module.name);
+            case 2 -> module.isEnabled();
+            default -> module.category == category;
+        };
+    }
+
     private float maxModuleScroll() {
-        return Math.max(0, shown.size() * ModuleEntry.ROW_H - (bodyH - 12));
+        return Math.max(0, totalHeight - (bodyH - 12));
     }
 
     private void renderModules(DrawContext ctx, int mx, int my) {
@@ -360,28 +414,54 @@ public class ClickGuiScreen extends Screen {
             renderedQuery = query;
             moduleScroll = 0;
         }
-        shown = entries.stream().filter(entry -> query.isEmpty() ? entry.module.category == category : entry.matches(query)).toList();
+        var order = java.util.Comparator.<ModuleEntry>comparingInt(entry -> query.isEmpty()
+            ? (ConfigManager.favorite(entry.module.name) ? 0 : 1) : entry.matches(query) ? 0 : 1).thenComparing(e -> section(e.module));
+        shown = entries.stream().filter(entry -> query.isEmpty() ? inFilter(entry.module)
+            : entry.matches(query) || entry.settingMatches(query)).sorted(order).toList();
+        clickable.clear();
+        sections.clear();
+        if (!query.isEmpty() && !shown.isEmpty() && (window == null || shown.stream().noneMatch(e -> e.module == window.module)))
+            window = newWindow(shown.getFirst().module, true);
+        if (window != null) {
+            ModuleEntry selected = shown.stream().filter(e -> e.module == window.module).findFirst().orElse(null);
+            window.filter(selected != null && !query.isEmpty() && !selected.matches(query) ? query : "");
+        }
         if (shown.isEmpty()) {
             Paint.textCentered(ctx, Paint.trim(Lang.ui("nothing-found", "\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e"), moduleW - 12),
                 bodyX + moduleW / 2, bodyY + 12, Palette.TEXT_MUTED);
             return;
         }
-        if (revealModule != null) {
-            for (int i = 0; i < shown.size(); i++) {
-                if (shown.get(i).module == revealModule) {
-                    moduleScroll = i * ModuleEntry.ROW_H;
-                    break;
-                }
+        if (revealModule != null) folded.remove(section(revealModule));
+        totalHeight = 0;
+        String previous = "";
+        for (ModuleEntry entry : shown) {
+            String group = section(entry.module);
+            if (!group.equals(previous)) {
+                totalHeight += 17;
+                previous = group;
             }
-            revealModule = null;
+            if (folded.contains(group)) continue;
+            if (entry.module == revealModule) moduleScroll = Math.max(0, totalHeight - 17);
+            totalHeight += ModuleEntry.ROW_H;
         }
+        revealModule = null;
         float maxScroll = maxModuleScroll();
         moduleScroll = Math.clamp(moduleScroll, 0, maxScroll);
         int top = bodyY + 6, bottom = bodyY + bodyH - 6;
         int y = top - Math.round(moduleScroll);
         ctx.enableScissor(bodyX + 3, top, bodyX + moduleW - 3, bottom);
         try {
+            previous = "";
             for (ModuleEntry entry : shown) {
+                String group = section(entry.module);
+                if (!group.equals(previous)) {
+                    sections.add(new Section(group, y));
+                    Paint.text(ctx, (folded.contains(group) ? "›  " : "−  ") + group, bodyX + 12, y + 4, Palette.TEXT_MUTED);
+                    y += 17;
+                    previous = group;
+                }
+                if (folded.contains(group)) continue;
+                clickable.add(entry);
                 boolean selected = window != null && !window.isClosing() && entry.module == window.module;
                 entry.render(ctx, bodyX + 5, y, moduleW - 12, mx, my, tooltip, top, bottom, selected);
                 y += ModuleEntry.ROW_H;
@@ -416,33 +496,39 @@ public class ClickGuiScreen extends Screen {
         boolean inWindow = window != null && window.isOver(mx, my);
         if (window != null && !inWindow) window.blurInputs();
         for (BarButton b : barButtons) if (b.click(mx, my, button)) return true;
-        if (search.mouseClicked(mx, my, button)) {
-            if (window != null) window.search.setFocused(false);
-            return true;
-        }
+        if (search.mouseClicked(mx, my, button)) return true;
 
+        resizing = button == 0 && window != null && window.module instanceof InterfaceModule && window.isOver(mx, my);
         if (window != null && window.mouseClicked(mx, my, button)) return true;
-        if (window != null) window.search.setFocused(false);
 
         if (button == 0 && my >= barY + BAR_H && my < bodyY) {
-            for (int i = 0; i < CATEGORIES.length; i++) {
+            for (int i = 0; i < CATEGORIES.length + 2; i++) {
                 if (mx >= tabEdge(i) && mx < tabEdge(i + 1)) {
-                    category = CATEGORIES[i];
+                    filter = Math.max(0, i - CATEGORIES.length + 1);
+                    if (filter == 0) category = CATEGORIES[i];
                     search.setText("");
                     moduleScroll = 0;
                     Module first = entries.stream().map(entry -> entry.module)
-                        .filter(module -> module.category == category).findFirst().orElse(null);
+                        .filter(this::inFilter).findFirst().orElse(null);
                     if (first != null) openSettings(first);
+                    else window = null;
                     return true;
                 }
             }
         }
-        for (ModuleEntry entry : shown) if (entry.mouseClicked(mx, my, button)) return true;
+        if (button == 0 && Paint.inside(mx, my, bodyX, bodyY + 6, moduleW, bodyH - 12)) {
+            for (Section section : sections) if (my >= section.y && my < section.y + 17) {
+                if (!folded.remove(section.label)) folded.add(section.label);
+                return true;
+            }
+        }
+        for (ModuleEntry entry : clickable) if (entry.mouseClicked(mx, my, button)) return true;
         return true;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        resizing = false;
         double mx = tx(mouseX), my = ty(mouseY);
         if (window != null) window.mouseReleased(mx, my, button);
         palette.mouseReleased(mx, my, button);
@@ -478,9 +564,6 @@ public class ClickGuiScreen extends Screen {
         if (window != null && !window.isClosing() && window.focusedInput() != null) return window.focusedInput();
         Popover pop = openPopover();
         if (pop != null && pop.focusedField() != null) return pop.focusedField();
-        if (window != null && !window.isClosing()) {
-            if (window.search.isFocused()) return window.search;
-        }
         return search;
     }
 
@@ -518,25 +601,12 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
             if (window != null && !window.isClosing()) {
+                if (window.collapsePreview()) return true;
                 window.close();
                 return true;
             }
             close();
             return true;
-        }
-        // copy / paste the settings of the open window
-        boolean windowOpen = window != null && !window.isClosing();
-        if (windowOpen && pop == null && !window.search.isFocused() && !search.isFocused()) {
-            if (Screen.isCopy(keyCode)) {
-                window.copySettings();
-                swallowChar = true;
-                return true;
-            }
-            if (Screen.isPaste(keyCode)) {
-                window.pasteSettings();
-                swallowChar = true;
-                return true;
-            }
         }
         if (Screen.hasControlDown() && keyCode == GLFW.GLFW_KEY_F) {
             target.setFocused(true);

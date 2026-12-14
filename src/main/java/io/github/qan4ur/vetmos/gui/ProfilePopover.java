@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Profile list (click to switch, ✕ to delete with confirmation), "new profile" field and share-code buttons. */
+/** Profile list (click to switch, ✕ to delete with confirmation), "new profile" field and local preview. */
 public class ProfilePopover extends Popover {
     private static final int ROW = 14, MAX_ROWS = 7;
     private final Runnable onChanged;
@@ -21,7 +21,7 @@ public class ProfilePopover extends Popover {
     private String previewName;
     private Map<String, io.github.qan4ur.vetmos.hud.HudPosition> preview = Map.of();
     private int first;
-    private float createHover, createFlash, expHover, expFlash, impHover, impFlash;
+    private float createHover, createFlash;
 
     public ProfilePopover(Runnable onChanged) {
         this.onChanged = onChanged;
@@ -85,14 +85,14 @@ public class ProfilePopover extends Popover {
             Paint.slot(ctx, x + 4, ry, w - 8, ROW - 1, hv[0], cur ? 0.5f : 0);
 
             if (p.equals(confirmDelete)) {
-                Paint.text(ctx, Paint.trim(Lang.ui("delete-confirm", "Удалить") + " «" + p + "»?", w - 70), x + 9, ry + 3, 0xFFE5484D);
+                Paint.text(ctx, Paint.trim(Lang.ui("delete-confirm", "Удалить") + " «" + p + "»?", w - 70), x + 9, ry + 3, 0xFFF2F2F2);
                 drawSmall(ctx, x + w - 58, ry + 1, 26, Lang.ui("yes", "Да"), Paint.inside(mx, my, x + w - 58, ry + 1, 26, ROW - 2), true);
                 drawSmall(ctx, x + w - 30, ry + 1, 26, Lang.ui("no", "Нет"), Paint.inside(mx, my, x + w - 30, ry + 1, 26, ROW - 2), false);
             } else {
                 if (cur) Paint.rect(ctx, x + 5, ry + 2, 2, ROW - 5, Palette.accent());
                 Paint.text(ctx, Paint.trim(p, w - 40), x + 16, ry + 3, cur ? Palette.TEXT : Anim.mix(Palette.TEXT_MUTED, Palette.TEXT_IDLE, hv[0]));
                 if (!cur && hv[0] > 0.02f) {
-                    Paint.text(ctx, "✕", x + w - 14, ry + 3, Anim.alpha(Anim.mix(Palette.TEXT_MUTED, 0xFFE5484D, hv[1]), hv[0]));
+                    Paint.text(ctx, "✕", x + w - 14, ry + 3, Anim.alpha(Anim.mix(Palette.TEXT_MUTED, 0xFFF2F2F2, hv[1]), hv[0]));
                 }
                 if (xHov && !cur) tip.offer("del:" + p, Lang.ui("delete-profile", "Удалить профиль"));
                 else if (hov) tip.offer("prof:" + p, cur ? Lang.ui("profile-current", "Текущий профиль") : Lang.ui("profile-switch", "Переключиться на этот профиль"));
@@ -136,22 +136,11 @@ public class ProfilePopover extends Popover {
         createFlash = Anim.approach(createFlash, 0, 6);
         ButtonWidget.draw(ctx, x + w - 8 - bw, fy, bw, 14, Lang.ui("create", "Создать"), createHover, createFlash);
 
-        // share codes
-        int cy = fy + 20;
-        int half = (w - 20) / 2;
-        boolean eh = Paint.inside(mx, my, x + 8, cy, half, 14), ih = Paint.inside(mx, my, x + 12 + half, cy, half, 14);
-        expHover = Anim.approach(expHover, eh ? 1 : 0, 18);
-        impHover = Anim.approach(impHover, ih ? 1 : 0, 18);
-        expFlash = Anim.approach(expFlash, 0, 6);
-        impFlash = Anim.approach(impFlash, 0, 6);
-        ButtonWidget.draw(ctx, x + 8, cy, half, 14, Lang.ui("export-code", "Экспорт кода"), expHover, expFlash);
-        ButtonWidget.draw(ctx, x + 12 + half, cy, half, 14, Lang.ui("import-code", "Импорт кода"), impHover, impFlash);
-        if (eh) tip.offer("export", Lang.ui("export-desc", "Скопировать все настройки и HUD в виде кода, чтобы отправить другу."));
-        if (ih) tip.offer("import", Lang.ui("import-desc", "Применить код из буфера обмена к текущему профилю."));
+        Paint.textCentered(ctx, Lang.isEnglish() ? "Sharing disabled" : "Обмен отключён", x + w / 2, fy + 23, Palette.TEXT_MUTED);
     }
 
     private static void drawSmall(DrawContext ctx, int bx, int by, int bw, String label, boolean hov, boolean danger) {
-        int c = danger ? 0xFFE5484D : Palette.CONTROL_LINE_HOVER;
+        int c = danger ? 0xFFF2F2F2 : Palette.CONTROL_LINE_HOVER;
         Paint.button(ctx, bx, by, bw, ROW - 2, Paint.styled(label), hov ? 1 : 0, 0, true);
         if (danger) Paint.rect(ctx, bx, by + ROW - 4, bw, 2, c);
     }
@@ -214,30 +203,6 @@ public class ProfilePopover extends Popover {
         if (button == 0 && Paint.inside(mx, my, x + w - 8 - bw, fy, bw, 14)) {
             Widget.click(1.1f);
             create();
-            return true;
-        }
-        int cy = fy + 20, half = (w - 20) / 2;
-        if (button == 0 && Paint.inside(mx, my, x + 8, cy, half, 14)) {
-            expFlash = 1;
-            Widget.click(1.1f);
-            try {
-                MinecraftClient.getInstance().keyboard.setClipboard(ConfigManager.exportCode());
-                Toasts.show(Lang.ui("toast-code-copied", "Код скопирован"));
-            } catch (RuntimeException e) {
-                Toasts.show(Lang.ui("toast-code-error", "Не удалось создать код"), true);
-            }
-            return true;
-        }
-        if (button == 0 && Paint.inside(mx, my, x + 12 + half, cy, half, 14)) {
-            impFlash = 1;
-            Widget.click(1.1f);
-            String clip = MinecraftClient.getInstance().keyboard.getClipboard();
-            if (ConfigManager.importCode(clip)) {
-                onChanged.run();
-                Toasts.show(Lang.ui("toast-code-imported", "Настройки из кода применены"));
-            } else {
-                Toasts.show(Lang.ui("toast-code-invalid", "В буфере нет кода Vetmos"), true);
-            }
             return true;
         }
         return true;

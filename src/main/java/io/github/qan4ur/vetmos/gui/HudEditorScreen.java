@@ -29,6 +29,33 @@ public class HudEditorScreen extends Screen {
     private final Anim.Toggle open = new Anim.Toggle(0.2f, false);
     private final Anim.Toggle sideOpen = new Anim.Toggle(0.22f, !sideFolded);
 
+    private final Set<Module> selection = new LinkedHashSet<>();
+    private record Snapshot(HudPosition position, double size) {}
+    private final Deque<Map<Module, Snapshot>> history = new ArrayDeque<>();
+    private boolean previewOnly;
+    private Module pointed;
+    private int sidebarScroll;
+    private void remember() {
+        Map<Module, Snapshot> state = new HashMap<>();
+        for (Module m : HudManager.hudModules())
+            state.put(m, new Snapshot(HudManager.getPosition(m).copy(), ((HudModule) m).hudScale().get()));
+        if (history.size() >= 40) history.removeFirst();
+        history.addLast(state);
+    }
+
+    private void align(boolean row) {
+        if (selection.isEmpty()) return;
+        remember();
+        double[] origin = HudManager.getBounds(selection.iterator().next());
+        double x = origin[0], y = origin[1];
+        for (Module m : selection) {
+            double[] b = HudManager.getBounds(m);
+            HudLayout.move(m, x, y, b[2], b[3], width, height);
+            if (row) x += b[2] + 4;
+            else y += b[3] + 4;
+        }
+    }
+
     private Module dragging;
     private double dragDX, dragDY;
     private Double guideX, guideY;
@@ -78,6 +105,7 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (previewOnly) return;
         float a = Anim.easeOutCubic(open.raw());
         if (client != null && client.world == null) ctx.fillGradient(0, 0, width, height, 0xFF0C0C0C, 0xFF161616);
         else ctx.fill(0, 0, width, height, Anim.alpha(0x30000000, a));
@@ -117,15 +145,32 @@ public class HudEditorScreen extends Screen {
         // The in-game HUD (and with it the Vetmos HUD layer) is drawn behind screens, except with F1 or without a world.
         if (client.world == null || client.options.hudHidden) HudManager.render(ctx, client.getRenderTickCounter());
 
+        if (previewOnly) return;
         float oldAlpha = Paint.alpha;
         Paint.alpha = Anim.easeOutCubic(open.raw());
 
         Module hovered = dragging != null ? dragging : elementAt(mouseX, mouseY);
-        for (Module m : enabledHud()) {
+        pointed = hovered;
+        List<Module> active = enabledHud();
+        selection.retainAll(active);
+        Map<Module, double[]> boxes = new HashMap<>();
+        for (Module m : active) boxes.put(m, HudManager.getBounds(m));
+        for (Module m : active) {
             float[] an = anims.computeIfAbsent(m, k -> new float[2]);
             an[0] = Anim.approach(an[0], m == hovered ? 1 : 0, 18);
             an[1] = Anim.approach(an[1], m == dragging ? 1 : 0, 18);
-            HudLayout.drawFrame(ctx, m, an[0], an[1], width);
+            HudLayout.drawFrame(ctx, m, selection.contains(m) ? 1 : an[0], an[1], width);
+            if (m != hovered && !selection.contains(m)) continue;
+            double[] b = boxes.get(m);
+            for (Module other : active) {
+                if (other == m) continue;
+                double[] o = boxes.get(other);
+                if (b[0] < o[0] + o[2] && b[0] + b[2] > o[0] && b[1] < o[1] + o[3] && b[1] + b[3] > o[1]) {
+                    Paint.round(ctx, (int) b[0], (int) b[1], 9, 10, 3, 0xffeeeeee);
+                    Paint.textCentered(ctx, "!", (int) b[0] + 4, (int) b[1] + 1, 0xff111111);
+                    break;
+                }
+            }
         }
 
         // snapping guides
@@ -155,9 +200,6 @@ public class HudEditorScreen extends Screen {
         renderSidebar(ctx, dragging != null ? Widget.NO_MOUSE : mouseX, dragging != null ? Widget.NO_MOUSE : mouseY);
         Paint.alpha = beforeSide;
 
-        if (hovered != null && dragging == null && !isOverSidebar(mouseX, mouseY)) {
-            tooltip.offer(hovered, hovered.displayTitle(), hovered.displayDescription());
-        }
         ctx.createNewRootLayer();
         tooltip.render(ctx, mouseX, mouseY, width, height);
         Paint.alpha = oldAlpha;
@@ -165,7 +207,8 @@ public class HudEditorScreen extends Screen {
 
     private void renderHint(DrawContext ctx) {
         String hint = Lang.ui("hud-hint", "ЛКМ — двигать, колёсико — размер, ПКМ — настройки, Esc — выход");
-        String sub = Lang.ui("hud-hint-shift", "Shift — без привязки к краям");
+        String sub = Lang.isEnglish() ? "Shift + click select · H/V align · L lock · P preview · Ctrl+Z undo"
+            : "Shift + ЛКМ группа · H/V ровнять · L замок · P вид · Ctrl+Z отмена";
         int maxTextWidth = Math.max(1, width - 24);
         int hintWidth = Paint.width(hint);
         int subWidth = Paint.width(sub);
@@ -182,7 +225,7 @@ public class HudEditorScreen extends Screen {
 
     private int sideBodyHeight() {
         int full = HudManager.hudModules().size() * SIDE_ROW + 6 + 18;
-        return Math.round(full * sideOpen.eased());
+        return Math.round(Math.min(full, height - 36 - SIDE_HEADER) * sideOpen.eased());
     }
 
     private boolean isOverSidebar(double mx, double my) {
@@ -207,7 +250,7 @@ public class HudEditorScreen extends Screen {
 
         if (bodyH <= 0) return;
         ctx.enableScissor(x, y + SIDE_HEADER, x + SIDE_W, y + total);
-        int ry = y + SIDE_HEADER + 3;
+        int ry = y + SIDE_HEADER + 3 - sidebarScroll;
         for (Module m : HudManager.hudModules()) {
             float[] an = sideAnims.computeIfAbsent(m, k -> new float[] { 0, k.isEnabled() ? 1 : 0 });
             boolean hov = Paint.inside(mx, my, x + 2, ry, SIDE_W - 4, SIDE_ROW) && my < y + total;
@@ -246,7 +289,7 @@ public class HudEditorScreen extends Screen {
             return true;
         }
         if (!sideOpen.on()) return true;
-        int ry = y + SIDE_HEADER + 3;
+        int ry = y + SIDE_HEADER + 3 - sidebarScroll;
         for (Module m : HudManager.hudModules()) {
             if (Paint.inside(mx, my, x + 2, ry, SIDE_W - 4, SIDE_ROW)) {
                 if (button == 0) {
@@ -258,6 +301,7 @@ public class HudEditorScreen extends Screen {
             ry += SIDE_ROW;
         }
         if (button == 0 && Paint.inside(mx, my, x + 4, ry + 3, SIDE_W - 8, 14)) {
+            remember();
             HudManager.resetAllPositions();
             resetFlash = 1;
             Widget.click(1.1f);
@@ -275,11 +319,19 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (previewOnly) return true;
         if (sidebarClicked(mx, my, button)) return true;
         Module m = elementAt(mx, my);
-        if (m == null) return super.mouseClicked(mx, my, button);
+        if (m == null) { selection.clear(); return true; }
+        if (button == 0 && Screen.hasShiftDown()) {
+            if (!selection.add(m)) selection.remove(m);
+            return true;
+        }
         if (button == 0) {
             double[] b = HudManager.getBounds(m);
+            if (HudManager.getPosition(m).locked) return true;
+            if (!selection.contains(m)) { selection.clear(); selection.add(m); }
+            remember();
             dragging = m;
             dragDX = mx - b[0];
             dragDY = my - b[1];
@@ -306,14 +358,23 @@ public class HudEditorScreen extends Screen {
         guideX = null;
         guideY = null;
         if (!Screen.hasShiftDown()) {
-            double[] sx = HudLayout.snap(left, w, true, width, height, dragging);
+            double[] sx = HudLayout.snap(left, w, true, width, height, dragging, selection);
             left = sx[0];
             if (!Double.isNaN(sx[1])) guideX = sx[1];
-            double[] sy = HudLayout.snap(top, h, false, width, height, dragging);
+            double[] sy = HudLayout.snap(top, h, false, width, height, dragging, selection);
             top = sy[0];
             if (!Double.isNaN(sy[1])) guideY = sy[1];
         }
-        HudLayout.move(dragging, left, top, w, h, width, height);
+        double dx = left - b[0], dy = top - b[1];
+        for (Module member : selection) {
+            double[] box = HudManager.getBounds(member);
+            dx = Math.max(-box[0], Math.min(width - box[0] - box[2], dx));
+            dy = Math.max(-box[1], Math.min(height - box[1] - box[3], dy));
+        }
+        for (Module member : selection) {
+            double[] box = HudManager.getBounds(member);
+            HudLayout.move(member, box[0] + dx, box[1] + dy, box[2], box[3], width, height);
+        }
         return true;
     }
 
@@ -332,8 +393,18 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
+        if (previewOnly) return true;
+        if (isOverSidebar(mx, my)) {
+            int max = Math.max(0, HudManager.hudModules().size() * SIDE_ROW + 24 - sideBodyHeight());
+            sidebarScroll = Math.clamp(sidebarScroll - (int) Math.signum(verticalAmount) * SIDE_ROW * 2, 0, max);
+            return true;
+        }
         Module m = dragging != null ? dragging : elementAt(mx, my);
         if (m == null || verticalAmount == 0) return true;
+        if (HudManager.getPosition(m).locked) return true;
+        remember();
+        if (selection.contains(m)) for (Module member : selection)
+            if (member != m) HudLayout.scaleBy(member, verticalAmount, width, height);
         double[] sz = HudLayout.scaleBy(m, verticalAmount, width, height);
         if (dragging == m) {
             // keep the grab point proportional so the element doesn't jump away from the cursor
@@ -347,6 +418,27 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_P && dragging == null) { previewOnly = !previewOnly; return true; }
+        if (!previewOnly && dragging == null) {
+            if (keyCode == GLFW.GLFW_KEY_Z && Screen.hasControlDown()) {
+                if (!history.isEmpty()) history.removeLast().forEach((m, s) -> {
+                    HudManager.setPosition(m, s.position);
+                    ((HudModule) m).hudScale().set(s.size);
+                });
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_L && pointed != null) {
+                remember();
+                HudPosition pos = HudManager.getPosition(pointed).copy();
+                pos.locked = !pos.locked;
+                HudManager.setPosition(pointed, pos);
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_H || keyCode == GLFW.GLFW_KEY_V) {
+                align(keyCode == GLFW.GLFW_KEY_H);
+                return true;
+            }
+        }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();
             return true;

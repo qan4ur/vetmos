@@ -28,10 +28,14 @@ public final class HudLayout {
      * {@code self}). Returns {pos, guide line coordinate or NaN}.
      */
     public static double[] snap(double pos, double size, boolean horizontal, int screenW, int screenH, Module self) {
+        return snap(pos, size, horizontal, screenW, screenH, self, java.util.Set.of());
+    }
+
+    public static double[] snap(double pos, double size, boolean horizontal, int screenW, int screenH, Module self, java.util.Set<Module> moving) {
         double screen = horizontal ? screenW : screenH;
         List<Double> targets = new ArrayList<>(List.of(0.0, screen / 2, screen));
         for (Module o : enabledHud()) {
-            if (o == self) continue;
+            if (o == self || moving.contains(o)) continue;
             double[] ob = HudManager.getBounds(o);
             double s = horizontal ? ob[0] : ob[1], l = horizontal ? ob[2] : ob[3];
             targets.add(s);
@@ -55,6 +59,7 @@ public final class HudLayout {
 
     /** Moves the element so its top-left corner is at (left, top), clamped inside the screen. */
     public static void move(Module m, double left, double top, double w, double h, int screenW, int screenH) {
+        if (HudManager.getPosition(m).locked) return;
         left = Math.max(0, Math.min(screenW - w, left));
         top = Math.max(0, Math.min(screenH - h, top));
         HudPosition pos = HudManager.getPosition(m).copy();
@@ -66,6 +71,7 @@ public final class HudLayout {
     public static double[] scaleBy(Module m, double amount, int screenW, int screenH) {
         DoubleSetting scale = ((HudModule) m).hudScale();
         double[] before = HudManager.getBounds(m);
+        if (HudManager.getPosition(m).locked) return new double[] { before[2], before[3], before[2], before[3] };
         double cx = before[0] + before[2] / 2, cy = before[1] + before[3] / 2;
         scale.set(scale.get() + (amount > 0 ? 0.05 : -0.05));
         double[] after = HudManager.getBounds(m);
@@ -97,8 +103,9 @@ public final class HudLayout {
         int w = (int) Math.ceil(b[0] + b[2]) + 1 - x, h = (int) Math.ceil(b[1] + b[3]) + 1 - y;
         float f = Math.max(hover, drag);
 
-        Paint.rect(ctx, x, y, w, h, Palette.accentA(Math.round(14 + 26 * f)));
-        Paint.outline(ctx, x, y, w, h, 0, Anim.mix(Palette.accentA(150), Palette.accentBright(), f));
+        Paint.rect(ctx, x, y, w, h, Palette.accentA(Math.round(4 + 30 * f)));
+        Paint.outline(ctx, x, y, w, h, 0, Anim.mix(Palette.accentA(60), Palette.accentBright(), f));
+        if (f < .08f) return;
         int c = Anim.mix(Palette.accent(), 0xFFFFFFFF, f * 0.7f);
         int t = Math.min(4, Math.min(w, h) / 2);
         Paint.rect(ctx, x - 1, y - 1, t + 1, 1, c);
@@ -111,7 +118,7 @@ public final class HudLayout {
         Paint.rect(ctx, x + w, y + h - t, 1, t + 1, c);
 
         float sc = 0.75f;
-        String label = m.displayTitle();
+        String label = m.displayTitle() + (HudManager.getPosition(m).locked ? " [L]" : "");
         int lw = Math.round(Paint.width(label) * sc) + 6, lh = 9;
         int lx = Math.max(1, Math.min(screenW - lw - 1, x));
         int ly = y - lh - 1;

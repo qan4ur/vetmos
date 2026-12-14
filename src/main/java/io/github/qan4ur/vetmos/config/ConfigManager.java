@@ -10,15 +10,11 @@ import io.github.qan4ur.vetmos.module.ModuleManager;
 import io.github.qan4ur.vetmos.setting.Setting;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.stream.Stream;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 /**
  * Settings storage with profiles.
@@ -26,11 +22,9 @@ import java.util.zip.GZIPOutputStream;
  *   &lt;game dir&gt;/vetmos/state.json            current profile, first-launch flag
  *   &lt;game dir&gt;/vetmos/profiles/&lt;name&gt;.json    one file per profile (modules + HUD positions)
  * </pre>
- * A profile can also be exported as a short text code ({@link #exportCode()}) and imported by a friend.
  */
 public final class ConfigManager {
     public static final String DEFAULT_PROFILE = "default";
-    private static final String CODE_PREFIX = "VETMOS1:";
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path DIR = FabricLoader.getInstance().getGameDir().resolve("vetmos");
@@ -78,6 +72,16 @@ public final class ConfigManager {
                 catch (IOException e) { Vetmos.LOG.warn("Could not record starter profiles", e); }
             }
         }
+        Path bundles = DIR.resolve("starter-profiles-v2");
+        if (!Files.exists(bundles)) {
+            installStarter("Eclipse", Set.of("custom-hotbar", "custom-totem", "hit-particles", "hit-sounds", "target-render",
+                "target-hud", "custom-crosshair", "armor-hud", "particle-control", "zoom", "low-fire", "low-shield"));
+            installStarter("Graphite", Set.of("info-bar", "item-physics", "ambient-dust", "trails", "landing-ring", "zoom", "marker-hud"));
+            if (profileExists("Eclipse") && profileExists("Graphite")) {
+                try { Files.createFile(bundles); }
+                catch (IOException e) { Vetmos.LOG.warn("Could not record new presets", e); }
+            }
+        }
         JsonObject root = read(profileFile(currentProfile));
         apply(root);
     }
@@ -90,6 +94,15 @@ public final class ConfigManager {
             if (module.category != io.github.qan4ur.vetmos.module.Category.CLIENT)
                 modules.getAsJsonObject(module.name).addProperty("enabled", enabled.contains(module.name));
         }
+        if ("Eclipse".equals(name)) {
+            JsonObject hits = modules.getAsJsonObject("hit-particles").getAsJsonObject("settings");
+            hits.addProperty("particle", "SHARDS");
+            hits.addProperty("crit-particle", "STARS");
+            hits.addProperty("amount", 26);
+            hits.addProperty("crit-amount", 42);
+        }
+        if ("Graphite".equals(name))
+            modules.getAsJsonObject("interface").getAsJsonObject("settings").addProperty("style", "GRAPHITE");
         write(profileFile(name), root);
     }
 
@@ -188,49 +201,53 @@ public final class ConfigManager {
     public static boolean deleteProfile(String name) {
         if (!isValidProfileName(name) || name.trim().equalsIgnoreCase(currentProfile)) return false;
         try {
-            return Files.deleteIfExists(profileFile(name));
+            if (!Files.deleteIfExists(profileFile(name))) return false;
+            servers.values().removeIf(profile -> profile.equalsIgnoreCase(name));
+            writeState();
+            return true;
         } catch (IOException e) {
             Vetmos.LOG.error("Could not delete profile {}", name, e);
             return false;
         }
     }
 
-    // ---------------------------------------------------------------- share codes
+    private static final Set<String> favorites = new LinkedHashSet<>();
+    private static final Map<String, String> servers = new HashMap<>();
+    private static String previousProfile;
 
-    /** Current settings and HUD layout as a compact text code that can be sent to a friend. */
-    public static String exportCode() {
-        try {
-            byte[] json = GSON.toJson(toJson()).getBytes(StandardCharsets.UTF_8);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
-                gz.write(json);
-            }
-            return CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray());
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
+    public static boolean favorite(String id) { return favorites.contains(id); }
+
+    public static void toggleFavorite(String id) {
+        if (!favorites.remove(id)) favorites.add(id);
+        markDirty();
+    }
+
+    private static String server() {
+        var entry = net.minecraft.client.MinecraftClient.getInstance().getCurrentServerEntry();
+        return entry == null ? null : entry.address.toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean bindServer(boolean bind) {
+        String address = server();
+        if (address == null) return false;
+        if (bind) servers.put(address, currentProfile);
+        else servers.remove(address);
+        writeState();
+        return true;
+    }
+
+    public static void joinServer() {
+        String target = servers.get(server());
+        if (target != null && !target.equals(currentProfile) && profileExists(target)) {
+            previousProfile = currentProfile;
+            switchProfile(target);
         }
     }
 
-    /** Applies a code from {@link #exportCode()} to the current profile. Returns false if the code is invalid. */
-    public static boolean importCode(String code) {
-        if (code == null) return false;
-        String c = code.trim();
-        if (!c.startsWith(CODE_PREFIX)) return false;
-        try {
-            byte[] data = Base64.getUrlDecoder().decode(c.substring(CODE_PREFIX.length()));
-            String json;
-            try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(data))) {
-                json = new String(gz.readAllBytes(), StandardCharsets.UTF_8);
-            }
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-            if (!root.has("modules")) return false;
-            apply(root);
-            save();
-            return true;
-        } catch (RuntimeException | IOException e) {
-            Vetmos.LOG.warn("Invalid Vetmos config code", e);
-            return false;
-        }
+    public static void leaveServer() {
+        String old = previousProfile;
+        previousProfile = null;
+        if (old != null && profileExists(old)) switchProfile(old);
     }
 
     // ---------------------------------------------------------------- internals
@@ -264,6 +281,13 @@ public final class ConfigManager {
         JsonObject state = read(STATE);
         if (state == null) return;
         if (state.has("profile") && isValidProfileName(state.get("profile").getAsString())) currentProfile = state.get("profile").getAsString();
+        if (state.get("favorites") instanceof JsonArray ids)
+            for (JsonElement id : ids) if (id.isJsonPrimitive()) favorites.add(id.getAsString());
+        if (state.get("servers") instanceof JsonObject bindings)
+            bindings.entrySet().forEach(e -> {
+                if (e.getValue().isJsonPrimitive() && isValidProfileName(e.getValue().getAsString()))
+                    servers.put(e.getKey(), e.getValue().getAsString());
+            });
         if (state.has("welcomeShown")) welcomeShown = state.get("welcomeShown").getAsBoolean();
     }
 
@@ -271,6 +295,8 @@ public final class ConfigManager {
         JsonObject state = new JsonObject();
         state.addProperty("profile", currentProfile);
         state.addProperty("welcomeShown", welcomeShown);
+        state.add("favorites", GSON.toJsonTree(favorites));
+        state.add("servers", GSON.toJsonTree(servers));
         write(STATE, state);
     }
 
@@ -287,6 +313,30 @@ public final class ConfigManager {
         }
     }
 
+    // Earlier versions serialized two settings to the same member. Preserve the
+    // last-written colour and recover a switch/label if a manually edited value survived.
+    private static void splitLegacyKeys(String id, JsonObject settings) {
+        switch (id) {
+            case "combo-counter" -> {
+                split(settings, "background", "show-background");
+                split(settings, "label", "label-mode");
+            }
+            case "crosshair-hp-indicator" -> split(settings, "low-health-color", "highlight-low-health");
+            case "target-hud" -> split(settings, "absorption", "show-absorption");
+            case "custom-crosshair" -> {
+                split(settings, "target-color", "use-target-color");
+                if (!settings.has("crosshair-outline") && settings.has("outline"))
+                    settings.add("crosshair-outline", settings.get("outline"));
+            }
+        }
+    }
+
+    private static void split(JsonObject data, String key, String separate) {
+        if (data.has(separate) || !(data.get(key) instanceof JsonPrimitive value)) return;
+        if (value.isBoolean() || (key.equals("label") && value.isString() && value.getAsString().matches("[A-Z_]+")))
+            data.add(separate, data.remove(key));
+    }
+
     /** Applies a profile JSON (null = all defaults) to the modules and the HUD. */
     private static void apply(JsonObject root) {
         loading = true;
@@ -294,6 +344,7 @@ public final class ConfigManager {
             JsonObject modules = root != null && root.has("modules") ? root.getAsJsonObject("modules") : new JsonObject();
             for (Module module : ModuleManager.all()) {
                 JsonObject m = modules.has(module.name) ? modules.getAsJsonObject(module.name) : null;
+                if (m != null && m.get("settings") instanceof JsonObject values) splitLegacyKeys(module.name, values);
                 for (Setting<?> setting : module.getSettings()) {
                     if (m != null && m.has("settings") && m.getAsJsonObject("settings").has(setting.name)) {
                         try {
@@ -314,6 +365,9 @@ public final class ConfigManager {
             for (Module module : HudManager.hudModules()) {
                 HudPosition def = ((HudModule) module).defaultHudPosition();
                 HudPosition pos = hud.has(module.name) ? HudPosition.fromJson(hud.getAsJsonObject(module.name), def) : def.copy();
+                if (currentProfile.equals("Чистый PvP") && module.name.equals("target-hud") && !pos.locked
+                    && pos.anchorX == HudPosition.AnchorX.CENTER && pos.anchorY == HudPosition.AnchorY.CENTER
+                    && pos.x == 0 && pos.y == 60) pos = def.copy();
                 HudManager.positions().put(module.name, pos);
             }
 

@@ -27,9 +27,9 @@ public class ComboCounter extends Module implements HudModule {
 
     private final IntSetting minCombo = integer(G_MAIN, "min-combo", "Мин. комбо", "Показывать счётчик начиная с этого числа ударов.", 2, 1, 10);
 
-    private final EnumSetting<Label> label = enumeration(G_MAIN, "label", "Подпись", "Текст после числа.", Label.COMBO_RU);
+    private final EnumSetting<Label> label = enumeration(G_MAIN, "label-mode", "Подпись", "Текст после числа.", Label.COMBO_RU);
 
-    private final BoolSetting background = bool(G_MAIN, "background", "Фон", "Рисует панель под счётчиком.", true);
+    private final BoolSetting background = bool(G_MAIN, "show-background", "Фон", "Рисует панель под счётчиком.", true);
 
     private final DoubleSetting popStrength = decimal(G_MAIN, "pop-strength", "Сила «прыжка»", "Насколько увеличивается число при новом ударе.", 0.45, 0.0, 1.5);
 

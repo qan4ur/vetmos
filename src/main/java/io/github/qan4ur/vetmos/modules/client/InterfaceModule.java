@@ -28,9 +28,9 @@ public class InterfaceModule extends Module {
     public final EnumSetting<Language> language = enumeration("Основное", "language", "Язык",
         "Язык интерфейса Vetmos. / Interface language.", Language.RU);
     public final ColorSetting accent = color("Акцент", "accent", "Акцентный цвет",
-        "Цвет активных модулей, переключателей и выделений в меню. По умолчанию почти белый.", Theme.DEFAULT_ACCENT);
+        "Цвет игровых эффектов. Меню остаётся чёрно-белым.", Theme.DEFAULT_ACCENT);
     public final BoolSetting gradient = bool("Акцент", "gradient", "Градиент",
-        "Плавный переход акцента во второй цвет (переливается по меню).", false);
+        "Плавный переход между цветами игровых эффектов.", false);
     public final ColorSetting accent2 = color("Акцент", "accent-2", "Второй цвет",
         "Второй цвет градиента.", 0xFF8A8A8A).visibleWhen(gradient::get);
     public final DoubleSetting gradientSpeed = decimal("Акцент", "gradient-speed", "Скорость градиента",
@@ -39,6 +39,11 @@ public class InterfaceModule extends Module {
         "Современный шрифт (Fira Sans) в меню Vetmos вместо пиксельного шрифта Minecraft.", true);
     public final BoolSetting chatAccent = bool("Основное", "chat-accent", "Цвет префикса в чате",
         "Красить префикс [Vetmos] в чате акцентным цветом (иначе белый).", true);
+
+    public enum Style { OLED, GRAPHITE, SILVER }
+    public final EnumSetting<Style> style = enumeration("Основное", "style", "Тема", "Три чёрно-белых оформления.", Style.OLED);
+    public final DoubleSetting guiScale = decimal("Основное", "gui-scale", "Масштаб меню", "Изменяет размер окна независимо от HUD.", 1, .7, 1.4);
+    public final BoolSetting blur = bool("Основное", "blur", "Размытие", "Использует силу размытия из настроек Minecraft.", false);
 
     public InterfaceModule() {
         super("interface", "Интерфейс", "Язык и акцентный цвет Vetmos. Основной стиль чёрно-белый.", Category.CLIENT, true, io.github.qan4ur.vetmos.util.Keys.NONE);

@@ -18,7 +18,7 @@ public final class GuiLang {
         ui("help-desc", "Show the quick guide.");
         ui("lang-desc", "Interface language: Russian / English.");
         ui("visual-palette-desc", "Accent colour and gradient for in-game visuals.");
-        ui("profiles-desc", "Settings profiles: switch, create, delete, share as a code.");
+        ui("profiles-desc", "Settings profiles: switch, create, delete.");
         ui("gui-hint", "LMB - on/off  •  RMB or ⚙ - settings  •  wheel - scroll  •  Esc - close");
         ui("panel-hint", "LMB - drag the panel, RMB - fold or unfold.");
         ui("panel-enabled", "Modules enabled");
@@ -31,10 +31,6 @@ public final class GuiLang {
         ui("reset-defaults-short", "Reset");
         ui("reset-defaults", "Reset to defaults");
         ui("reset-defaults-desc", "all module settings go back to their defaults (the key bind and on/off state are kept).");
-        ui("copy", "Copy");
-        ui("copy-desc", "Copy the module settings to the clipboard (Ctrl+C).");
-        ui("paste", "Paste");
-        ui("paste-desc", "Paste module settings from the clipboard (Ctrl+V).");
         ui("close-desc", "Close the window (Esc).");
         ui("module-on", "The module is on - click to turn it off.");
         ui("module-off", "The module is off - click to turn it on.");
@@ -53,10 +49,6 @@ public final class GuiLang {
         ui("key-hint", "Click to bind a key or mouse button that toggles the module.");
         ui("key-listening", "Press a key or mouse button. Esc, Backspace or Delete - remove the bind, LMB - cancel.");
         ui("toast-reset", "Settings reset");
-        ui("toast-copied-settings", "Settings copied");
-        ui("toast-pasted-settings", "Settings pasted");
-        ui("toast-no-settings", "No Vetmos settings in the clipboard");
-        ui("toast-other-module", "These are settings of another module");
 
         // palette
         ui("accent", "Accent");
@@ -75,19 +67,11 @@ public final class GuiLang {
         ui("new-profile", "New profile (copy of current)");
         ui("profile-name", "Profile name…");
         ui("create", "Create");
-        ui("export-code", "Export code");
-        ui("import-code", "Import code");
-        ui("export-desc", "Copy all settings and the HUD layout as a code to send to a friend.");
-        ui("import-desc", "Apply a code from the clipboard to the current profile.");
         ui("toast-bad-name", "Invalid profile name");
         ui("toast-exists", "This profile already exists");
         ui("toast-profile-created", "Profile created");
         ui("toast-deleted", "Profile deleted");
         ui("toast-switched", "Profile");
-        ui("toast-code-copied", "Code copied");
-        ui("toast-code-error", "Could not create the code");
-        ui("toast-code-imported", "Settings from the code applied");
-        ui("toast-code-invalid", "No Vetmos code in the clipboard");
 
         // welcome guide
         ui("welcome1-title", "Welcome to Vetmos");
@@ -97,7 +81,7 @@ public final class GuiLang {
         ui("welcome3-title", "HUD editor");
         ui("welcome3-body", "The \"HUD editor\" button at the top: drag elements with the mouse, resize them with the wheel, RMB opens an element's settings.");
         ui("welcome4-title", "Style and profiles");
-        ui("welcome4-body", "The palette circle changes the accent colour and gradient. Profiles keep several sets of settings and can be shared as a code. \"?\" shows this guide again.");
+        ui("welcome4-body", "The palette circle changes the accent colour and gradient. Profiles keep several sets of settings locally. \"?\" shows this guide again.");
         ui("back", "Back");
         ui("skip", "Skip");
         ui("next", "Next");
@@ -123,8 +107,7 @@ public final class GuiLang {
         ui("macro-name-ph", "Name (optional)");
         ui("macro-on", "The macro is on - click to turn it off.");
         ui("macro-off", "The macro is off - click to turn it on.");
-        ui("macro-test", "test");
-        ui("macro-test-desc", "Send the macro now (the cooldown applies).");
+        ui("macro-test-desc", "Preview, then click again within four seconds to send.");
         ui("macro-test-noworld", "Join a world to test the macro");
         ui("macro-sent", "Macro sent");
         ui("macro-on-cooldown", "The macro is on cooldown");
@@ -142,7 +125,7 @@ public final class GuiLang {
         ui("macro-howto-1", "1. Click \"+ Add macro\".");
         ui("macro-howto-2", "2. Bind a key or mouse button.");
         ui("macro-howto-3", "3. Type the text: a message, a /server command or a .Vetmos command.");
-        ui("macro-howto-4", "4. Press the key in game (menu closed). ▶ test sends it right away.");
+        ui("macro-howto-4", "4. Press the key in game (menu closed). Click Send twice to confirm.");
 
         // single-element positioning
         ui("move", "Move");

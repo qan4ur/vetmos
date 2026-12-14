@@ -12,6 +12,7 @@ public final class Modules {
 
     public static void registerAll() {
         // Бой
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.combat.TargetRender());
         ModuleManager.register(new HitColor());
         ModuleManager.register(new HitParticles());
         ModuleManager.register(new KillEffect());
@@ -20,6 +21,8 @@ public final class Modules {
         ModuleManager.register(new DamageNumbers());
 
         // HUD
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.SessionHud());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.InfoBar());
         ModuleManager.register(new ArmorHud());
         ModuleManager.register(new PotionHud());
         ModuleManager.register(new CooldownsHud());
@@ -44,6 +47,11 @@ public final class Modules {
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.hud.info.BiomeHud());
 
         // Рендер
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.render.ViewModel());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.render.CustomTotem());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.render.ParticleControl());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.render.Hotbar());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.render.ItemPhysics());
         ModuleManager.register(new CustomCrosshair());
         ModuleManager.register(new SwingAnimations());
         ModuleManager.register(new GlintColor());
@@ -58,11 +66,14 @@ public final class Modules {
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.inventory.ShiftDrag());
 
         // Клиент
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.client.StreamerMode());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.client.InterfaceModule());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.client.ChatTweaks());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.client.MacrosModule());
 
         // Мир
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.Weather());
+        ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.Trails());
         ModuleManager.register(new BlockOutline());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.LandingRing());
         ModuleManager.register(new io.github.qan4ur.vetmos.modules.world.AmbientDust());

@@ -35,11 +35,7 @@ public final class CommandManager {
                 case "toggle", "t" -> toggle(rest);
                 case "bind" -> bind(rest);
                 case "binds" -> binds();
-                case "mark" -> {
-                    if (rest.length != 3) ChatUtil.error(".mark X Y Z");
-                    else ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.info.MarkerHud.class)
-                        .pin(Double.parseDouble(rest[0]), Double.parseDouble(rest[1]), Double.parseDouble(rest[2]));
-                }
+                case "mark" -> ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.info.MarkerHud.class).command(rest);
                 case "unbind" -> bind(rest.length > 0 ? new String[] { rest[0], "none" } : rest);
                 case "settings", "set", "s" -> settings(rest);
                 case "reset" -> reset(rest);
@@ -79,7 +75,8 @@ public final class CommandManager {
         line(".reset bind " + mod + " | .reset hud [" + strip(mod) + "] | .reset all", Lang.ui("cmd-help-reset-other", "сбросить бинд, позиции HUD или всё"));
         line(".modules", Lang.ui("cmd-help-modules", "список модулей"));
         line(".profile [list|" + nm + "|create " + nm + "|delete " + nm + "]", Lang.ui("cmd-help-profile", "профили настроек"));
-        line(".config export | .config import " + arg("code", "[код]"), Lang.ui("cmd-help-config", "поделиться настройками через код (буфер обмена)"));
+        line(".mark X Y Z [name] | .mark remove [name] | .mark clear", Lang.isEnglish() ? "Waypoints" : "Метки");
+        line(".profile server | unbind", Lang.isEnglish() ? "Server profile" : "Привязка профиля к серверу");
         line(".gui / .hud", Lang.ui("cmd-help-gui", "открыть ClickGUI / редактор HUD"));
     }
 
@@ -242,6 +239,13 @@ public final class CommandManager {
         String sub = args[0].toLowerCase();
         String name = args.length > 1 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length)) : null;
         switch (sub) {
+            case "server", "unbind" -> {
+                boolean bind = sub.equals("server");
+                if (!io.github.qan4ur.vetmos.config.ConfigManager.bindServer(bind))
+                    ChatUtil.error(Lang.isEnglish() ? "Join a server first" : "Сначала зайдите на сервер");
+                else ChatUtil.info(bind ? (Lang.isEnglish() ? "Profile linked" : "Профиль привязан")
+                    : (Lang.isEnglish() ? "Profile unlinked" : "Привязка снята"));
+            }
             case "create", "new" -> {
                 if (name == null || !io.github.qan4ur.vetmos.config.ConfigManager.createProfile(name, true)) ChatUtil.error(Lang.ui("cmd-profile-create-failed", "Не удалось создать профиль (имя занято или некорректно)"));
                 else ChatUtil.info(f("cmd-profile-created", "Профиль '%s' создан (копия текущего)", name));
@@ -259,24 +263,7 @@ public final class CommandManager {
     }
 
     private static void config(String[] args) {
-        if (args.length == 0) {
-            usage(".config export | .config import " + arg("code", "[код]"));
-            return;
-        }
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        switch (args[0].toLowerCase()) {
-            case "export" -> {
-                String code = io.github.qan4ur.vetmos.config.ConfigManager.exportCode();
-                mc.keyboard.setClipboard(code);
-                ChatUtil.info(f("cmd-config-exported", "Код настроек скопирован в буфер обмена (%s символов). Отправь его другу.", code.length()));
-            }
-            case "import" -> {
-                String code = args.length > 1 ? args[1] : mc.keyboard.getClipboard();
-                if (io.github.qan4ur.vetmos.config.ConfigManager.importCode(code)) ChatUtil.info(f("cmd-config-imported", "Настройки импортированы в профиль '%s'", io.github.qan4ur.vetmos.config.ConfigManager.currentProfile()));
-                else ChatUtil.error(Lang.ui("cmd-config-invalid", "Неверный код настроек"));
-            }
-            default -> usage(".config export | .config import " + arg("code", "[код]"));
-        }
+        ChatUtil.info(Lang.isEnglish() ? "Profile sharing is disabled" : "Обмен конфигами отключён");
     }
 
     private static void macro(String[] args) {

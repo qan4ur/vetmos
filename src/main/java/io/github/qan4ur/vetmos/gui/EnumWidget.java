@@ -16,7 +16,7 @@ public class EnumWidget extends SettingWidget<EnumSetting<?>> {
 
     @Override
     public int height() {
-        return ROW;
+        return ROW + 3;
     }
 
     @Override
@@ -35,16 +35,16 @@ public class EnumWidget extends SettingWidget<EnumSetting<?>> {
         int maxValueW = Math.max(30, (right() - x) / 2 + 10);
         value = Paint.trim(value, maxValueW);
         int vw = Paint.width(value);
-        int boxW = vw + 16, boxX = right() - boxW, boxY = y + 1, boxH = ROW - 2;
+        int boxW = vw + 16, boxX = right() - boxW, boxY = y + 1, boxH = ROW + 1;
 
-        Paint.text(ctx, Paint.trim(title(), boxX - x - 4), x, y + 3, textColor(hover));
+        Paint.text(ctx, Paint.trim(title(), boxX - x - 4), x, y + 4, textColor(hover));
         Paint.button(ctx, boxX, boxY, boxW, boxH, Paint.styled(""), hover, flash * 0.6f, true);
         int arrow = Anim.mix(Palette.TEXT_FAINT, Palette.accent(), hover);
-        Paint.text(ctx, "‹", boxX + 3, y + 3, arrow);
-        Paint.text(ctx, "›", boxX + boxW - 3 - Paint.width("›"), y + 3, arrow);
+        Paint.text(ctx, "‹", boxX + 3, y + 4, arrow);
+        Paint.text(ctx, "›", boxX + boxW - 3 - Paint.width("›"), y + 4, arrow);
 
-        ctx.enableScissor(boxX + 7, boxY, boxX + boxW - 7, boxY + boxH);
-        Paint.text(ctx, value, boxX + 8 + Math.round(slide * 8), y + 3, Anim.mix(Palette.TEXT, Palette.accent(), flash * 0.7f));
+        ctx.enableScissor(boxX + 7, boxY, boxX + boxW - 7, boxY + boxH + 1);
+        Paint.text(ctx, value, boxX + 8 + Math.round(slide * 8), y + 4, Anim.mix(Palette.TEXT, Palette.accent(), flash * 0.7f));
         ctx.disableScissor();
 
         finish(ctx, mx, my, tip);

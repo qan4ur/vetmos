@@ -9,6 +9,7 @@ import io.github.qan4ur.vetmos.util.Theme;
 public final class Palette {
     // Scoped to ClickGUI rendering; game effects still read Theme directly.
     static boolean oled;
+    static int surface = 0xFF111111;
 
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_IDLE = 0xFFD2D2D2;

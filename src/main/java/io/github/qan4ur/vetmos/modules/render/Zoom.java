@@ -65,6 +65,17 @@ public class Zoom extends Module {
         "Клавиша (или кнопка мыши), по которой работает зум. Не конфликтует с ванильными биндами.", GLFW.GLFW_KEY_C);
     private final EnumSetting<Mode> mode = enumeration(GENERAL, "mode", "Режим",
         "Удержание: зум, пока зажата клавиша. Переключение: нажал — включил, нажал ещё раз — выключил.", Mode.HOLD);
+    public enum Preset { CUSTOM, X2, X4, X8, X16 }
+    private final EnumSetting<Preset> preset = enumeration(GENERAL, "preset", "Пресет", "Быстрый выбор кратности.", Preset.CUSTOM);
+    private double baseZoom() {
+        return switch (preset.get()) {
+            case CUSTOM -> factor.get();
+            case X2 -> 2;
+            case X4 -> 4;
+            case X8 -> 8;
+            case X16 -> 16;
+        };
+    }
     private final DoubleSetting factor = decimal(GENERAL, "factor", "Кратность",
         "Во сколько раз приближать.", 4.0, 1.5, 50.0, 1);
     private final BoolSetting resetOnRelease = bool(GENERAL, "reset-on-release", "Сбрасывать кратность",
@@ -170,7 +181,7 @@ public class Zoom extends Module {
         if (active == value) return;
         active = value;
         if (value) {
-            if (resetOnRelease.get() || targetLevel < 0) targetLevel = factor.get();
+            if (resetOnRelease.get() || targetLevel < 0) targetLevel = baseZoom();
             if (!smooth.get()) shownLevel = targetLevel;
             if (cinematic.get() && !smoothCamApplied) {
                 prevSmoothCam = mc.options.smoothCameraEnabled;
@@ -190,7 +201,7 @@ public class Zoom extends Module {
         lastFrameNanos = now;
 
         setActive(wantsZoom());
-        if (targetLevel < 0) targetLevel = factor.get();
+        if (targetLevel < 0) targetLevel = baseZoom();
         if (shownLevel < 1) shownLevel = 1;
 
         if (smooth.get()) {

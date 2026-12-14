@@ -47,7 +47,7 @@ public final class Toasts {
             float old = Paint.alpha;
             Paint.alpha = old * f;
             Paint.panel(ctx, x, yy, w, h, Paint.PANEL_BG_SOLID);
-            int accent = t.error ? 0xFFE5484D : Palette.accent();
+            int accent = t.error ? 0xFFF2F2F2 : Palette.accent();
             Paint.rect(ctx, x + 2, yy + h - 2, w - 4, 1, Anim.withAlpha(accent, 170));
             Paint.circle(ctx, x + 8, yy + h / 2, 2, accent);
             Paint.text(ctx, t.text, x + 14, yy + 4, Palette.TEXT);

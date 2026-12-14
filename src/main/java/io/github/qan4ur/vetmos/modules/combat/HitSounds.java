@@ -15,7 +15,7 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 
 /** Plays a sound only you can hear when you hit an entity (another one for crits). Nothing is sent to the server. */
-public class HitSounds extends Module {
+public class HitSounds extends HitFeedback {
     private static final String GENERAL = "Основное";
     private static final String CRITS = "Криты";
 
@@ -49,7 +49,12 @@ public class HitSounds extends Module {
         if (!(entity instanceof LivingEntity target) || !target.isAlive()) return;
         if (onlyPlayers.get() && !(entity instanceof PlayerEntity)) return;
 
-        boolean crit = crits.get() && isCrit();
+        attack(target, crits.get() && isCrit());
+    }
+
+    @Override protected void feedback(LivingEntity target, boolean crit) { preview(crit); }
+
+    public void preview(boolean crit) {
         HitSound s = crit ? critSound.get() : sound.get();
         float p = (crit ? critPitch : pitch).getFloat();
         float v = volume.getFloat();
@@ -71,6 +76,7 @@ public class HitSounds extends Module {
     }
 
     public enum HitSound {
+        CUSTOM("Ресурспак"),
         ORB("Опыт"),
         BELL("Колокольчик"),
         PLING("Плинк"),
@@ -93,6 +99,7 @@ public class HitSounds extends Module {
 
         SoundEvent event() {
             return switch (this) {
+                case CUSTOM -> SoundEvent.of(io.github.qan4ur.vetmos.Vetmos.id("hit"));
                 case ORB -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
                 case BELL -> SoundEvents.BLOCK_NOTE_BLOCK_BELL.value();
                 case PLING -> SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();

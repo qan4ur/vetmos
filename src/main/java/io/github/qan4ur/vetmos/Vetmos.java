@@ -76,8 +76,8 @@ public class Vetmos implements ClientModInitializer {
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !CommandManager.handle(message));
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(ModuleManager::join));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ModuleManager::leave));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> { ConfigManager.joinServer(); ModuleManager.join(); }));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { ModuleManager.leave(); ConfigManager.leaveServer(); }));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ConfigManager.save());
 

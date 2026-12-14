@@ -132,7 +132,8 @@ public abstract class InfoHudModule extends Module implements HudModule {
 
     private void layout() {
         lines.clear();
-        collect(lines, noWorld());
+        collect(lines, noWorld() || mc.currentScreen instanceof io.github.qan4ur.vetmos.gui.ClickGuiScreen
+            || io.github.qan4ur.vetmos.hud.HudManager.isEditorOpen());
         TextRenderer tr = mc.textRenderer;
         boolean labels = showLabel.get();
         int lw = 0, vw = 0;

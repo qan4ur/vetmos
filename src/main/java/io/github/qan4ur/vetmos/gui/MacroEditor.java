@@ -286,20 +286,20 @@ public class MacroEditor extends Widget {
             int delX = x + w - 16;
             boolean dh = Paint.inside(mx, my, delX, r1, 12, 14);
             delHover = Anim.approach(delHover, dh ? 1 : 0, 18);
-            String test = "▶ " + Lang.ui("macro-test", "тест");
+            String test = "▶ " + (Lang.isEnglish() ? "Send" : "Отправить");
             testW = Paint.width(test) + 10;
             testX = delX - 3 - testW;
             keyX = testX - 3 - 44;
             int nameX = x + 28, nameW = keyX - 4 - nameX;
 
             if (confirm) {
-                Paint.text(ctx, Paint.trim(Lang.ui("macro-delete-confirm", "Удалить макрос?"), Math.max(10, delX - 64 - nameX)), nameX, r1 + 3, Theme.WARNING);
+                Paint.text(ctx, Paint.trim(Lang.ui("macro-delete-confirm", "Удалить макрос?"), Math.max(10, delX - 64 - nameX)), nameX, r1 + 3, Palette.TEXT);
                 int yx = delX - 60;
                 boolean yh = Paint.inside(mx, my, yx, r1, 28, 14), nh = Paint.inside(mx, my, yx + 30, r1, 28, 14);
                 yesHover = Anim.approach(yesHover, yh ? 1 : 0, 18);
                 noHover = Anim.approach(noHover, nh ? 1 : 0, 18);
                 Paint.button(ctx, yx, r1, 28, 14, Paint.styled(Lang.ui("yes", "Да")), yesHover, 0, true);
-                Paint.rect(ctx, yx, r1 + 12, 28, 2, Theme.WARNING);
+                Paint.rect(ctx, yx, r1 + 12, 28, 2, Palette.TEXT);
                 ButtonWidget.draw(ctx, yx + 30, r1, 28, 14, Lang.ui("no", "Нет"), noHover, 0);
             } else {
                 name.x = nameX;
@@ -314,8 +314,8 @@ public class MacroEditor extends Widget {
                 testHover = Anim.approach(testHover, th ? 1 : 0, 18);
                 testFlash = Anim.approach(testFlash, 0, 6);
                 ButtonWidget.draw(ctx, testX, r1, testW, 14, test, testHover, testFlash);
-                if (th) tip.offer(this.toString() + "test", Lang.ui("macro-test-desc", "Отправить макрос сейчас (с учётом перезарядки)."));
-                Paint.text(ctx, "✕", delX + 3, r1 + 3, Anim.mix(Palette.TEXT_MUTED, Theme.WARNING, delHover));
+                if (th) tip.offer(this.toString() + "test", Lang.ui("macro-test-desc", "Первый клик — предпросмотр, второй за 4 секунды — отправка."));
+                Paint.text(ctx, "✕", delX + 3, r1 + 3, Anim.mix(Palette.TEXT_MUTED, Palette.TEXT, delHover));
                 if (dh) tip.offer(this.toString() + "del", Lang.ui("macro-delete", "Удалить макрос"));
             }
 
@@ -366,7 +366,7 @@ public class MacroEditor extends Widget {
             // warnings
             int wy = y + 60;
             for (Warning wn : warnings(m)) {
-                Paint.circle(ctx, x + 9, wy + 3, 1, wn.severe() ? Theme.WARNING : Palette.TEXT_FAINT);
+                Paint.circle(ctx, x + 9, wy + 3, 1, wn.severe() ? Palette.TEXT : Palette.TEXT_FAINT);
                 Paint.textScaled(ctx, Paint.trim(wn.text(), Math.round((w - 20) / SMALL)), x + 13, wy, SMALL, Palette.TEXT_MUTED);
                 wy += 8;
             }
@@ -402,7 +402,14 @@ public class MacroEditor extends Widget {
             if (button == 0 && Paint.inside(mx, my, testX, r1, testW, 14)) {
                 testFlash = 1;
                 click(1.1f);
-                test();
+                if (System.nanoTime() < confirmSendUntil && m.text.equals(pendingText)) {
+                    confirmSendUntil = 0;
+                    test();
+                } else {
+                    pendingText = m.text;
+                    confirmSendUntil = System.nanoTime() + 4_000_000_000L;
+                    Toasts.show((Lang.isEnglish() ? "Click again to send " : "Повторите для отправки ") + Paint.trim(m.text, 120));
+                }
                 return true;
             }
             if (button == 0 && Paint.inside(mx, my, delX, r1, 12, 14)) {
@@ -430,6 +437,9 @@ public class MacroEditor extends Widget {
             if (!cdDrag) return;
             setCooldown(Math.max(0, Math.min(1, (mx - trackX) / trackW)) * 60);
         }
+
+        long confirmSendUntil;
+        String pendingText;
 
         void test() {
             MinecraftClient mc = MinecraftClient.getInstance();

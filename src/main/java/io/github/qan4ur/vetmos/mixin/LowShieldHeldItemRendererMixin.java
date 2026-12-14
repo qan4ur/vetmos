@@ -24,6 +24,7 @@ public abstract class LowShieldHeldItemRendererMixin {
     @Inject(method = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
         at = @At("HEAD"))
     private void vetmos$lowShieldTransform(LivingEntity entity, ItemStack stack, ItemDisplayContext context, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
+        io.github.qan4ur.vetmos.modules.render.ViewModel.transform(context, matrices);
         LowShield.transform(stack, context, matrices);
     }
 }

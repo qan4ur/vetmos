@@ -155,7 +155,6 @@ final class LangEn {
         Lang.en("ui:cmd-help-reset-other", "reset a bind, HUD positions or everything");
         Lang.en("ui:cmd-help-modules", "list modules");
         Lang.en("ui:cmd-help-profile", "settings profiles");
-        Lang.en("ui:cmd-help-config", "share settings with a code (clipboard)");
         Lang.en("ui:cmd-help-gui", "open ClickGUI / HUD editor");
         Lang.en("ui:cmd-arg-module", "<module>");
         Lang.en("ui:cmd-arg-key", "<key|mouse3|none>");
@@ -183,9 +182,6 @@ final class LangEn {
         Lang.en("ui:cmd-profile-deleted", "Profile '%s' deleted");
         Lang.en("ui:cmd-profile-switched", "Profile: %s");
         Lang.en("ui:cmd-profile-invalid", "Invalid profile name");
-        Lang.en("ui:cmd-config-exported", "Settings code copied to the clipboard (%s characters). Send it to a friend.");
-        Lang.en("ui:cmd-config-imported", "Settings imported into profile '%s'");
-        Lang.en("ui:cmd-config-invalid", "Invalid settings code");
     }
 
     // ---------------------------------------------------------------- combat

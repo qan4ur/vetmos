@@ -45,6 +45,9 @@ final class LangEnInfo {
         Lang.en("fps-hud", "FPS");
         Lang.en("fps-hud#desc", "Shows frames per second.");
         base("fps-hud");
+        base("marker-hud");
+        base("session-hud");
+        base("info-bar");
         s("fps-hud", "color-by-value", "Colour by value", "Paint the number: low FPS yellow and red.");
         s("fps-hud", "low-fps", "Low FPS", "Below this value the number gets the warning colour.");
 

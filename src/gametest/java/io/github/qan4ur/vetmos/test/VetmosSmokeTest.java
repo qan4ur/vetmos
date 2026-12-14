@@ -66,6 +66,36 @@ public class VetmosSmokeTest implements FabricClientGameTest {
 
             context.runOnClient(client -> {
                 for (Module m : ModuleManager.all()) m.setEnabled(true);
+                var target = ModuleManager.get("target-hud");
+                var config = io.github.qan4ur.vetmos.config.ConfigManager.currentProfile();
+                var absorption = target.getSetting("show-absorption");
+                var colour = target.getSetting("absorption");
+                String original = colour.asString();
+                absorption.parse("false");
+                if (!io.github.qan4ur.vetmos.config.ConfigManager.switchProfile("Eclipse")
+                    || !io.github.qan4ur.vetmos.config.ConfigManager.switchProfile(config)
+                    || !Boolean.FALSE.equals(absorption.get()) || !original.equals(colour.asString()))
+                    throw new AssertionError("Target HUD settings did not survive switching profiles");
+                absorption.parse("true");
+                var ids = new java.util.HashSet<String>();
+                for (Module m : ModuleManager.all()) {
+                    if (!ids.add(m.name)) throw new AssertionError("Duplicate module " + m.name);
+                    var keys = new java.util.HashSet<String>();
+                    for (var setting : m.getSettings())
+                        if (!keys.add(setting.name)) throw new AssertionError("Duplicate setting " + m.name + "." + setting.name);
+                }
+                if (!io.github.qan4ur.vetmos.command.CommandManager.handle(".config import VETMOS1:disabled")
+                    || !io.github.qan4ur.vetmos.command.CommandManager.handle(".cfg export"))
+                    throw new AssertionError("Disabled exchange commands must remain local");
+                var pos = io.github.qan4ur.vetmos.hud.HudManager.getPosition(ModuleManager.get("target-hud")).copy();
+                pos.locked = true;
+                if (!io.github.qan4ur.vetmos.hud.HudPosition.fromJson(pos.toJson(), pos).locked)
+                    throw new AssertionError("HUD lock lost on reload");
+                ModuleManager.get("hit-particles").getSetting("particle").parse("SHARDS");
+                ModuleManager.get("hit-particles").getSetting("amount").parse("26");
+                ModuleManager.get("hit-particles").getSetting("crit-particle").parse("STARS");
+                ModuleManager.get("hit-particles").getSetting("crit-amount").parse("42");
+
             });
             context.waitTicks(40);
             sp.getServer().runCommand("title @a times 0 200 20");
@@ -73,6 +103,15 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             sp.getServer().runCommand("title @a subtitle \"1.2.0\"");
             context.waitTicks(10);
             context.takeScreenshot("vetmos-1-all-modules");
+            context.runOnClient(client -> {
+                ModuleManager.get("streamer-mode").setEnabled(false);
+                ModuleManager.get("custom-weather").setEnabled(false);
+                var a = io.github.qan4ur.vetmos.hud.HudManager.getBounds(ModuleManager.get("armor-hud"));
+                var t = io.github.qan4ur.vetmos.hud.HudManager.getBounds(ModuleManager.get("target-hud"));
+                if (a[0] < t[0] + t[2] && t[0] < a[0] + a[2] && a[1] < t[1] + t[3] && t[1] < a[1] + a[3])
+                    throw new AssertionError("Default armor and target intersect");
+            });
+
 
             // Zoom: hold C (the default zoom key) — must work even though vanilla also binds C (save toolbar)
             context.getInput().holdKey(net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(org.lwjgl.glfw.GLFW.GLFW_KEY_C));
@@ -100,6 +139,17 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             context.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen(""));
             context.waitTicks(10);
             context.takeScreenshot("vetmos-1c-chat-coords");
+            context.runOnClient(client -> {
+                var chat = io.github.qan4ur.vetmos.modules.client.ChatTweaks.active();
+                if (chat == null || chat.history().isEmpty()) throw new AssertionError("No local chat history");
+                chat.filter("vetmos-hidden-test");
+                client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("vetmos-hidden-test"));
+                if (chat.history().contains("vetmos-hidden-test")) throw new AssertionError("Chat filter missed a match");
+                chat.filter("");
+            });
+            context.setScreen(() -> new io.github.qan4ur.vetmos.gui.ChatSearchScreen(null, io.github.qan4ur.vetmos.modules.client.ChatTweaks.active()));
+            context.waitTicks(6);
+            context.takeScreenshot("vetmos-chat-history");
             context.setScreen(() -> null);
 
             sortTest(context, sp);
@@ -120,11 +170,38 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.runOnClient(client -> client.getToastManager().clear());
             context.takeScreenshot("vetmos-hit-particles");
+            context.runOnClient(client -> {
+                var gui = (ClickGuiScreen) client.currentScreen;
+                int x = guiField(gui, "bodyX").intValue() + guiField(gui, "moduleW").intValue() + 63;
+                int y = guiField(gui, "bodyY").intValue() + 105;
+                double scale = guiField(gui, "fit").doubleValue() * guiField(gui, "openScale").doubleValue();
+                gui.mouseClicked(client.getWindow().getScaledWidth() / 2.0 + (x - guiField(gui, "vw").doubleValue() / 2) * scale,
+                    client.getWindow().getScaledHeight() / 2.0 + (y - guiField(gui, "vh").doubleValue() / 2) * scale, 0);
+            });
+            context.waitTicks(8);
+            context.takeScreenshot("vetmos-expanded-preview");
+            context.runOnClient(client -> client.currentScreen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));
+            context.waitTicks(6);
+            for (String id : new String[]{"custom-totem", "view-model", "custom-hotbar", "custom-weather", "target-render", "item-physics",
+                "particle-control", "trails", "info-bar", "session-hud", "chat-tweaks", "streamer-mode"}) {
+                context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(id)));
+                context.waitTicks(6);
+                if (id.equals("custom-totem")) context.takeScreenshot("vetmos-totem-preview");
+            }
 
             context.setScreen(() -> new io.github.qan4ur.vetmos.gui.MoveElementScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.vanilla.ScoreboardHud.class)));
             context.waitTicks(20);
             context.takeScreenshot("vetmos-4b-move-element");
 
+            context.runOnClient(client -> {
+                var markers = ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.info.MarkerHud.class);
+                markers.command(new String[]{"64", "65", "128", "Test"});
+                markers.setEnabled(false);
+                markers.setEnabled(true);
+                markers.onTick();
+                if (!markers.shouldRenderHud()) throw new AssertionError("Waypoint missing after reload");
+                markers.command(new String[]{"remove", "Test"});
+            });
             context.setScreen(() -> new HudEditorScreen(null));
             context.waitTicks(30);
             context.takeScreenshot("vetmos-5-hud-editor");
@@ -193,6 +270,16 @@ public class VetmosSmokeTest implements FabricClientGameTest {
                 context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get(io.github.qan4ur.vetmos.modules.hud.TargetHud.class)));
                 context.waitTicks(30);
                 context.takeScreenshot("vetmos-6b-oled-large");
+                context.setScreen(() -> new ClickGuiScreen(null, ModuleManager.get("hit-particles")));
+                context.waitTicks(20);
+                context.takeScreenshot("vetmos-particles-large");
+                context.runOnClient(client -> {
+                    var ui = ModuleManager.get(io.github.qan4ur.vetmos.modules.client.InterfaceModule.class);
+                    ui.guiScale.set(.82);
+                    ui.style.set(io.github.qan4ur.vetmos.modules.client.InterfaceModule.Style.GRAPHITE);
+                });
+                context.waitTicks(8);
+                context.takeScreenshot("vetmos-scaled-graphite");
             } finally {
                 context.runOnClient(client -> {
                     client.options.hudHidden = originalView.hudHidden();
@@ -213,6 +300,10 @@ public class VetmosSmokeTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.waitTicks(10);
 
+            context.runOnClient(client -> {
+                ModuleManager.get("streamer-mode").setEnabled(true);
+                ModuleManager.get("custom-weather").setEnabled(true);
+            });
             int disabled = context.computeOnClient(client -> {
                 int n = 0;
                 for (Module m : ModuleManager.all()) if (!m.isEnabled()) n++;
